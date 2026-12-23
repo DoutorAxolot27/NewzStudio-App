@@ -6,7 +6,7 @@ Esta é a **fase 0.2**. O que vem depois está em [PLANO.md](PLANO.md), e as reg
 
 ## Começar
 
-1. Instale com o `NewzStudio_0.2.0_x64-setup.exe`. Ele ainda não está aqui para baixar: por enquanto, é preciso [gerar o seu](#desenvolver). Como não tem assinatura digital, o Windows pode mostrar um aviso.
+1. [Baixe o instalador](https://github.com/DoutorAxolot27/NewzStudio-App/releases/latest), o arquivo que termina em `setup.exe`, e abra. Como ele não tem assinatura digital, o Windows pode mostrar um aviso.
 2. Abra o aplicativo e clique em **Conectar canal**. Na primeira vez, ele pede uma credencial do Google, que você cria de graça: [passo a passo](docs/CONECTAR-YOUTUBE.md).
 3. Solte o vídeo na janela, preencha o que faltar e clique em **Enviar**.
 

@@ -8,6 +8,8 @@ title: NewzStudio
 
 Aplicativo gratuito de Windows para enviar e organizar vídeos de vários canais do YouTube.
 
+**[Baixar para Windows 10 e 11](https://github.com/DoutorAxolot27/NewzStudio-App/releases/latest)**
+
 1. **Conecte o canal.** O login acontece na página do Google, e o aplicativo nunca vê a sua senha.
 2. **Escolha o vídeo.** Solte o arquivo na janela ou procure no computador.
 3. **Confira e envie.** Todo vídeo começa privado, e nada sai sem você confirmar.
