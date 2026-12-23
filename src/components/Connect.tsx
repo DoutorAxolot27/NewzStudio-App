@@ -59,44 +59,47 @@ function Login({ channelId, playlists }: { channelId: number | null; playlists: 
   };
 
   return (
-    <div className="form connect">
-      <ol className="plain-steps">
-        <li>
-          O navegador abre na página do Google. Entre na sua conta e escolha o canal
-          {expected ? <> <strong>{expected}</strong></> : ""}.
-        </li>
-        <li>
-          Se aparecer “O Google não verificou este app”, é porque a credencial é sua e não passou pela análise do Google.
-          Clique em Continuar ou, se não houver, em Avançado e em Acessar.
-        </li>
-        <li>
-          Deixe todas as permissões marcadas: uma envia os vídeos, a outra só lê o nome do canal e a situação deles
-          {lists && ", e a terceira cuida das playlists"}.
-        </li>
-      </ol>
-      <label className="check">
-        <input type="checkbox" checked={lists} disabled={waiting} onChange={(e) => setLists(e.target.checked)} />
-        <span>
-          Também colocar os vídeos em playlists
-          <small>
-            Para isso, o Google só oferece uma permissão ampla, de gerenciar o canal. O NewzStudio a usa apenas para ver as
-            suas playlists e pôr nelas os vídeos que você enviar.
-          </small>
-        </span>
-      </label>
-      <p className="muted small">
-        O aplicativo nunca vê sua senha. A autorização fica no cofre de senhas deste computador, e você pode desconectar
-        quando quiser. O NewzStudio usa os Serviços de API do YouTube.{" "}
-        <button type="button" className="link" onClick={() => setPolicy(true)}>Privacidade</button>{" · "}
-        <button type="button" className="link" onClick={() => void openSite("terms")}>Termos do YouTube</button>{" · "}
-        <button type="button" className="link" onClick={() => void openSite("privacy")}>Política do Google</button>
-      </p>
+    <div className="form">
+      {waiting ? (
+        <>
+          <p>Termine na página do Google, no navegador. Esta janela fecha sozinha quando o canal estiver conectado.</p>
+          <Unverified />
+        </>
+      ) : (
+        <>
+          <p>
+            Entre na sua conta do Google, escolha {expected ? <>o canal <strong>{expected}</strong></> : "o canal"} e deixe
+            todas as permissões marcadas.
+          </p>
+          <label className="check">
+            <input type="checkbox" checked={lists} onChange={(e) => setLists(e.target.checked)} />
+            <span>
+              Também colocar os vídeos em playlists
+              <small>
+                Pede a permissão de gerenciar o canal, usada só para ver suas playlists e pôr nelas os vídeos que você
+                enviar.
+              </small>
+            </span>
+          </label>
+          <details className="more-options">
+            <summary>O Google mostrou um aviso?</summary>
+            <Unverified />
+          </details>
+          <p className="muted small">
+            O NewzStudio nunca vê sua senha. Ele usa os Serviços de API do YouTube.
+            <br />
+            <button type="button" className="link" onClick={() => setPolicy(true)}>Privacidade</button>{" · "}
+            <button type="button" className="link" onClick={() => void openSite("terms")}>Termos do YouTube</button>{" · "}
+            <button type="button" className="link" onClick={() => void openSite("privacy")}>Política do Google</button>
+          </p>
+        </>
+      )}
       {problem && <p className="notice" role="alert">{problem}</p>}
       <div className="form-actions">
         {waiting ? (
           <>
             <p className="waiting" role="status">
-              <LoaderCircle size={16} className="spin" /> Esperando você terminar no navegador
+              <LoaderCircle size={16} className="spin" /> Esperando o Google
             </p>
             <Button onClick={() => void api.stopConnecting()}>Parar</Button>
           </>
@@ -114,12 +117,22 @@ function Login({ channelId, playlists }: { channelId: number | null; playlists: 
   );
 }
 
+/** O aviso é do Google e só some quando ele verifica o projeto; aqui só dá para explicar. */
+function Unverified() {
+  return (
+    <p className="muted small">
+      “O Google não verificou este app” é esperado, porque a credencial é sua. Clique em <strong>Continuar</strong> ou, se
+      não houver, em <strong>Avançado</strong> e em <strong>Acessar</strong>.
+    </p>
+  );
+}
+
 /** Enquanto não houver uma credencial oficial embutida, cada pessoa usa a sua. */
 function Credential() {
   const close = useClose();
   const [busy, setBusy] = useState(false);
   return (
-    <div className="form connect">
+    <div className="form">
       <p>
         O Google pede que cada aplicativo se identifique com uma credencial. Você cria a sua uma vez, de graça, em uns 10
         minutos.
@@ -148,7 +161,7 @@ function Credential() {
         <li>Escolha esse arquivo aqui embaixo. Depois pode apagar: ele fica guardado no cofre de senhas do computador.</li>
       </ol>
       <p className="muted small">
-        Enquanto o seu projeto estiver em teste, o Google pede para conectar os canais de novo a cada 7 dias.
+        Com o projeto em teste, o login vence a cada 7 dias. Para não vencer, publique o projeto em Público-alvo.
       </p>
       <div className="form-actions">
         <Button onClick={close}>Agora não</Button>

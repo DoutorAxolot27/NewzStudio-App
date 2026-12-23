@@ -1,6 +1,6 @@
 # Política de privacidade do NewzStudio
 
-Vale para a versão 0.2.1, de 23/12/2026.
+Vale a partir da versão 0.2.1, de 23/12/2026.
 
 O NewzStudio é um programa que roda no seu computador. Ele não tem servidor, conta própria, anúncios nem rastreamento. Quem o criou não recebe nenhum dado seu.
 

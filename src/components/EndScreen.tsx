@@ -20,7 +20,7 @@ export function EndScreen({ upload }: { upload: Upload }) {
       {open && (
         <Modal label="Tela final e cards" lightDismiss onClose={() => setOpen(false)}>
           <ModalHeader title="Tela final e cards" />
-          <div className="form connect">
+          <div className="form">
             {video?.madeForKids ? (
               <p className="notice">Vídeos feitos para crianças não aceitam tela final nem cards.</p>
             ) : (

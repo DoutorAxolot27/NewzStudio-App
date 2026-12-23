@@ -2,7 +2,7 @@
 
 Aplicativo de Windows para enviar e organizar vídeos de vários canais do YouTube. Solte o arquivo, confira o título e quem pode ver, e envie. Tudo fica no seu computador: não há servidor, conta própria nem anúncio.
 
-Esta é a **versão 0.2.1**. O que vem depois está em [PLANO.md](PLANO.md), e as regras do produto em [NewzStudio-v0.2.md](NewzStudio-v0.2.md).
+Esta é a **versão 0.2.2**. O que vem depois está em [PLANO.md](PLANO.md), e as regras do produto em [NewzStudio-v0.2.md](NewzStudio-v0.2.md).
 
 ## Começar
 

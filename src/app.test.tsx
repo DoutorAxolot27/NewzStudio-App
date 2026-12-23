@@ -51,7 +51,7 @@ const snapshot = (videos: Video[] = []): Snapshot => ({
   connections: [connection],
   uploads: [], google: { ready: true, builtIn: false },
   settings: { theme: "dark", timeZone: "America/Sao_Paulo", weekStart: "sunday", planning: false, ...preferences },
-  version: "0.2.1", ...extra,
+  version: "0.2.2", ...extra,
 });
 
 function backend(videos: Video[] = []) {
@@ -789,7 +789,10 @@ describe("conexão com o YouTube", () => {
     fail.channel_connect = undefined;
     connecting = new Promise((done) => { answer = done; });
     await userEvent.click(screen.getByRole("button", { name: "Abrir a página do Google" }));
-    expect(await screen.findByText("Esperando você terminar no navegador")).toBeTruthy();
+    expect(await screen.findByText("Esperando o Google")).toBeTruthy();
+    // Na espera, a ajuda sobre o aviso do Google já fica à vista e não sobra nada para marcar.
+    expect(screen.getByText(/O Google não verificou este app/)).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: /playlists/ })).toBeNull();
     answer({ id: 1, channels: snapshot().channels, connections: [connection], playlists: [] });
     expect(await screen.findByText("“Canal Um no YouTube” está conectado.")).toBeTruthy();
     await waitFor(() => expect(useStore.getState().connecting).toBeNull());
@@ -797,7 +800,7 @@ describe("conexão com o YouTube", () => {
     connecting = new Promise(() => undefined);
     act(() => useStore.setState({ connecting: { channelId: 1, playlists: false } }));
     await userEvent.click(screen.getByRole("button", { name: "Abrir a página do Google" }));
-    await screen.findByText("Esperando você terminar no navegador");
+    await screen.findByText("Esperando o Google");
     act(() => useStore.setState({ connecting: null }));
     await waitFor(() => expect(sent("channel_connect_stop")).toHaveLength(1));
   });

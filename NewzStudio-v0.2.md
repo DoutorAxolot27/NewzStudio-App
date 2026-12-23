@@ -1,5 +1,5 @@
 # NewzStudio — especificação para Claude Code / Codex
-Versão 0.2.1 • Revisada • 23/12/2026
+Versão 0.2.2 • Revisada • 23/12/2026
 
 ## Objetivo
 Aplicativo desktop, local-first e simples, para qualquer pessoa **enviar vídeos** aos próprios canais e organizar o que vem depois. O centro é: escolher o arquivo, conferir e enviar. Ideias, calendário e visão geral ajudam; roteiro, etapas de produção e projetos existem, mas ficam escondidos até a pessoa ligar em Configurações. Começa no Windows e no YouTube; outras plataformas, Mac e Linux vêm depois.
@@ -109,6 +109,7 @@ Testes unitários de validação, estados e horários; integração SQLite e pro
 
 ## Histórico
 - 0.2.1 (23/12/2026): padrão do canal, abas de Shorts, horários prontos, lixeira e playlists, adiantadas da 0.5 com permissão opcional. Tela final e cards conferidos na documentação oficial: sem API.
+- 0.2.2 (23/12/2026): janela de conectar mais curta; a ajuda sobre o aviso do Google fica recolhida e aparece durante a espera.
 - 0.2, simplificação (22/12/2026): publicação no centro e planejamento opcional; dados pessoais retirados; login e envio real adiantados da 0.3 e da 0.4, no lugar da fila de demonstração; instalador adiantado da 0.5; várias plataformas, Mac e Linux incluídos no roadmap.
 - 0.2, ajuste (22/12/2026): fase 0.1.1 incluída no roadmap, com a exportação adiantada da 0.5.
 - 0.2 (22/12/2026): seções de contas unificadas; `channel_authorizations` definida uma única vez; canal e etapa movidos do projeto para o vídeo; tarefas, idioma e configurações incluídos no banco; escopos, cota, privacidade e agendamento conferidos na documentação oficial; sidebar com Produção separada de Projetos.

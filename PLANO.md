@@ -1,6 +1,6 @@
 # Plano do NewzStudio
 
-Situação em 23/12/2026: as fases 0.1, 0.1.1, 0.2 e 0.2.1 estão prontas. Este arquivo detalha o que vem depois. As regras do produto estão em [NewzStudio-v0.2.md](NewzStudio-v0.2.md); se os dois discordarem, vale a especificação.
+Situação em 23/12/2026: as fases 0.1, 0.1.1, 0.2, 0.2.1 e 0.2.2 estão prontas. Este arquivo detalha o que vem depois. As regras do produto estão em [NewzStudio-v0.2.md](NewzStudio-v0.2.md); se os dois discordarem, vale a especificação.
 
 | Fase | O que você ganha |
 |---|---|
@@ -22,7 +22,7 @@ Cada fase só começa quando a anterior passa em todos os testes.
 - [x] Envio em partes, com pausa, retomada, fila e conferência do canal antes de cada vídeo.
 - [x] Privado por padrão, agendamento, thumbnail e confirmação à parte para publicar.
 - [x] Instalador de Windows.
-- [x] **Primeiro envio de verdade**, em 23/12/2026: um vídeo curto, privado e com data marcada, que o YouTube confirmou como pronto. Playlists e envios longos ainda só foram testados contra um YouTube falso.
+- [x] **Primeiro envio de verdade**, em 23/12/2026: um vídeo curto, privado e com data marcada, que o YouTube confirmou como pronto. No mesmo dia, um vídeo longo de 625 MB foi com thumbnail e entrou na playlist.
 - [ ] **Credencial oficial do NewzStudio**, para ninguém precisar criar a sua. Exige um projeto no Google Cloud, um site com a política de privacidade e a verificação do Google.
 - [ ] **Assinatura digital**, que é paga. Sem ela, o Windows mostra um aviso ao instalar.
 
@@ -36,6 +36,7 @@ Cada fase só começa quando a anterior passa em todos os testes.
 - [x] Lixeira de 30 dias com "Desfazer", e cópias de segurança que podem ser apagadas.
 - [x] Atalho para a tela final e os cards no YouTube Studio, porque a API não permite mexer neles.
 - [x] Crédito ao EMGN Studio em Configurações.
+- [x] Na 0.2.2, a janela de conectar ficou curta: uma frase, a opção de playlists e o botão.
 
 ## Várias plataformas
 
@@ -89,7 +90,7 @@ O código da tela e quase todo o resto já servem para os três sistemas. Falta:
 
 | Quando | O quê |
 |---|---|
-| Agora | Para usar playlists, conectar o canal de novo com a opção marcada |
+| Agora | Usar o aplicativo e dizer o que incomoda |
 | Antes da 0.3 | Criar a conta de desenvolvedor no TikTok |
 | Antes da 0.4 | Ter conta profissional no Instagram e decidir se o custo do X vale a pena |
 | Para distribuir | Decidir sobre a credencial oficial e a assinatura digital |
