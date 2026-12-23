@@ -1,0 +1,430 @@
+import { convertFileSrc } from "@tauri-apps/api/core";
+import { CalendarX2, FileVideo, ImagePlus, Send, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { attachFile, createUpload, detachFile, openSite, updateVideo } from "../lib/actions";
+import { api } from "../lib/api";
+import { DEFAULT_TIME, dayOf, timeOf, toInstant } from "../lib/dates";
+import { useAutosave, useNow, useTimeZone, useToday } from "../lib/hooks";
+import {
+  CATEGORIES,
+  LANGUAGES,
+  VISIBILITIES,
+  formatDuration,
+  formatSize,
+  isOpen,
+  isShort,
+  isThere,
+  missing,
+  tellMissing,
+  visibilityLabel,
+  when,
+} from "../lib/publish";
+import { isDelivered } from "../lib/stages";
+import { connect, toast, useStore } from "../lib/store";
+import { DESCRIPTION_MAX, parseTags, tagsError, tagsLength, templateText } from "../lib/text";
+import type { Channel, FileKind, Upload, Video, VideoPatch } from "../lib/types";
+import { UploadCard } from "./UploadCard";
+import { Badge, Button, Field, IconButton, Modal, ModalHeader, Segmented, useClose } from "./ui";
+
+export type Autosave = ReturnType<typeof useAutosave<VideoPatch>>;
+
+interface Props {
+  video: Video;
+  channel: Channel | undefined;
+  upload: Upload | undefined;
+  autosave: Autosave;
+  description: string;
+  tags: string;
+  onDescription: (value: string) => void;
+  onTags: (value: string) => void;
+}
+
+/** Tudo o que vai para o YouTube, na ordem em que a pessoa pensa: arquivo, texto, quem vê. */
+export function PublishForm({ video, channel, upload, autosave, description, tags, onDescription, onTags }: Props) {
+  const now = useNow();
+  const connection = useStore((s) => s.connections.find((c) => c.channelId === video.channelId));
+  const [confirming, setConfirming] = useState(false);
+  const locked = upload !== undefined && (isOpen(upload) || isThere(upload));
+  const left = missing({ ...video, description }, connection, now);
+  const parsed = parseTags(tags);
+  const chosen = VISIBILITIES.find((v) => v.id === video.visibility)!;
+  const save = (patch: VideoPatch) => void updateVideo(video.id, patch);
+
+  const confirm = async () => {
+    // O que será confirmado precisa ser o que está gravado.
+    await autosave.flush();
+    setConfirming(true);
+  };
+
+  return (
+    <div className="editor-pane publish">
+      {upload && upload.state !== "cancelado" && <UploadCard upload={upload} channel={channel} />}
+      <fieldset disabled={locked} className="publish-fields">
+        <Files video={video} locked={locked} />
+        <Field
+          label="Descrição"
+          hint={`${description.length.toLocaleString("pt-BR")} de ${DESCRIPTION_MAX.toLocaleString("pt-BR")}`}
+        >
+          <textarea
+            className="grow"
+            rows={5}
+            maxLength={DESCRIPTION_MAX}
+            value={description}
+            onChange={(e) => onDescription(e.target.value)}
+          />
+        </Field>
+        {!locked && (
+          <TemplatePicker
+            channelId={video.channelId}
+            onApply={(template) => {
+              const text = [description.trim(), templateText(template)].filter(Boolean).join("\n\n");
+              const merged = parseTags([...parsed, ...template.tags].join(","));
+              const problem =
+                text.length > DESCRIPTION_MAX
+                  ? "Com este modelo, a descrição passa do limite do YouTube."
+                  : tagsError(merged);
+              if (problem) return toast(problem, "error");
+              onDescription(text);
+              onTags(merged.join(", "));
+            }}
+          />
+        )}
+        <div className="field">
+          <span className="field-label">Este vídeo é feito para crianças?</span>
+          <Segmented<"" | "nao" | "sim">
+            label="Este vídeo é feito para crianças?"
+            value={video.madeForKids === null ? "" : video.madeForKids ? "sim" : "nao"}
+            onChange={(value) => save({ madeForKids: value === "sim" })}
+            options={[
+              { id: "nao", label: "Não" },
+              { id: "sim", label: "Sim" },
+            ]}
+          />
+          <span className="field-hint">
+            A lei exige a resposta. Se for sim, o YouTube desliga comentários e notificações.
+          </span>
+        </div>
+        <label className="check">
+          <input type="checkbox" checked={video.synthetic} onChange={(e) => save({ synthetic: e.target.checked })} />
+          <span>
+            Tem cena que parece real, mas foi criada ou alterada, por exemplo com IA
+          </span>
+        </label>
+        <div className="field">
+          <span className="field-label">Quem pode ver</span>
+          <Segmented
+            label="Quem pode ver"
+            value={video.visibility}
+            onChange={(visibility) => save({ visibility })}
+            options={VISIBILITIES}
+          />
+          <span className="field-hint">{chosen.hint}</span>
+        </div>
+      </fieldset>
+      <Schedule
+        video={video}
+        autosave={autosave}
+        disabled={upload !== undefined && (isOpen(upload) || (isThere(upload) && upload.visibility === "scheduled"))}
+      />
+      <details className="more-options">
+        <summary>Mais opções</summary>
+        <fieldset disabled={locked} className="publish-fields">
+          <Field label="Tags" error={tagsError(parsed)} hint={`Separe por vírgula. ${tagsLength(parsed)} de 500`}>
+            <textarea className="grow" rows={2} value={tags} onChange={(e) => onTags(e.target.value)} />
+          </Field>
+          <div className="form-row">
+            <Field label="Categoria">
+              <select value={video.category} onChange={(e) => save({ category: e.target.value })}>
+                {CATEGORIES.map((c) => (
+                  <option key={c.id} value={c.id}>{c.label}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Idioma do vídeo">
+              <select value={video.language} onChange={(e) => save({ language: e.target.value })}>
+                {!LANGUAGES.some((l) => l.id === video.language) && <option value={video.language}>{video.language}</option>}
+                {LANGUAGES.map((l) => (
+                  <option key={l.id} value={l.id}>{l.label}</option>
+                ))}
+              </select>
+            </Field>
+          </div>
+        </fieldset>
+      </details>
+      {!locked && (
+        <footer className="send-bar">
+          {left.length > 0 ? (
+            <p>{tellMissing(left)}.</p>
+          ) : (
+            <p className="ready">Tudo pronto para enviar.</p>
+          )}
+          {connection?.status !== "ok" && (
+            <Button onClick={() => connect(video.channelId)}>
+              {connection ? "Conectar de novo" : "Conectar canal"}
+            </Button>
+          )}
+          <Button kind="primary" disabled={left.length > 0} onClick={() => void confirm()}>
+            <Send size={15} /> Enviar
+          </Button>
+        </footer>
+      )}
+      {confirming && <SendDialog id={video.id} channel={channel} onClose={() => setConfirming(false)} />}
+    </div>
+  );
+}
+
+/** A última conferência: para onde vai, quem vai ver e qual arquivo. */
+function SendDialog({ id, channel, onClose }: { id: number; channel: Channel | undefined; onClose: () => void }) {
+  return (
+    <Modal label="Enviar ao YouTube" onClose={onClose}>
+      <ModalHeader title="Enviar ao YouTube?" />
+      <SendBody id={id} channel={channel} />
+    </Modal>
+  );
+}
+
+function SendBody({ id, channel }: { id: number; channel: Channel | undefined }) {
+  const close = useClose();
+  const video = useStore((s) => s.videos.find((v) => v.id === id));
+  const connection = useStore((s) => s.connections.find((c) => c.channelId === channel?.id));
+  const today = useToday();
+  const timeZone = useTimeZone();
+  const [busy, setBusy] = useState(false);
+  if (!video?.file || !connection) return null;
+  const visible = VISIBILITIES.find((v) => v.id === video.visibility)!;
+  const { title, channelId, visibility, scheduledAt, file } = video;
+
+  const send = async () => {
+    setBusy(true);
+    const accepted = await createUpload(id, { title, channelId, visibility, scheduledAt, file: file.name });
+    setBusy(false);
+    if (accepted) close();
+  };
+
+  return (
+    <div className="form send">
+      <dl>
+        <dt>Canal</dt>
+        <dd className="send-channel">
+          <Badge channel={channel} size="sm" />
+          <strong>{connection.title}</strong>
+        </dd>
+        <dt>Título</dt>
+        <dd>{title}</dd>
+        <dt>Arquivo</dt>
+        <dd>{file.name}, {formatSize(file.size)}</dd>
+        <dt>Quem vê</dt>
+        <dd>
+          <strong>{visible.label}</strong>
+          <span className="muted">
+            {visibility === "scheduled" && scheduledAt
+              ? `Vira público ${when(scheduledAt, today, timeZone)}, sozinho.`
+              : visible.hint}
+          </span>
+        </dd>
+      </dl>
+      {visibility === "public" && (
+        <p className="notice">Qualquer pessoa vai poder ver este vídeo, e quem é inscrito pode ser avisado.</p>
+      )}
+      <p className="muted small">
+        Ao enviar, você confirma que o vídeo segue os{" "}
+        <button type="button" className="link" onClick={() => void openSite("terms")}>Termos de Serviço do YouTube</button>,
+        incluindo as Diretrizes da Comunidade, e respeita os direitos autorais e a privacidade de outras pessoas.
+      </p>
+      <div className="form-actions">
+        <Button onClick={close}>Voltar</Button>
+        <Button kind="primary" disabled={busy} onClick={() => void send()}>
+          <Send size={15} />{" "}
+          {visibility === "public" ? "Enviar e publicar" : visibility === "scheduled" ? "Enviar e agendar" : `Enviar como ${visibilityLabel(visibility).toLowerCase()}`}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Endereço local do arquivo, liberado pelo backend só para este vídeo. */
+function usePreview(video: Video, kind: FileKind): string | null {
+  const file = video[kind === "video" ? "file" : "thumb"];
+  const key = file && `${video.id}/${file.name}/${file.size}`;
+  const [found, setFound] = useState<{ key: string; url: string } | null>(null);
+  useEffect(() => {
+    if (!key) return;
+    let current = true;
+    api.previewFile(video.id, kind).then(
+      (path) => current && setFound({ key, url: convertFileSrc(path) }),
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, [video.id, kind, key]);
+  return found && found.key === key ? found.url : null;
+}
+
+function Files({ video, locked }: { video: Video; locked: boolean }) {
+  const source = usePreview(video, "video");
+  const thumb = usePreview(video, "thumb");
+  const [facts, setFacts] = useState<{ source: string; text: string; long: boolean } | null>(null);
+  const [broken, setBroken] = useState("");
+
+  const measure = ({ videoWidth, videoHeight, duration }: HTMLVideoElement) => {
+    if (!Number.isFinite(duration)) return;
+    const short = isShort(videoWidth, videoHeight, duration);
+    setFacts({ source: source!, text: `${short ? "Short, " : ""}${formatDuration(duration)}`, long: duration > 15 * 60 });
+    // A thumbnail de um Short só é aceita depois do processamento, então o envio precisa saber.
+    const format = short ? "short" : "video";
+    if (!locked && video.format !== "live" && video.format !== format) void updateVideo(video.id, { format });
+  };
+  const known = facts?.source === source ? facts : null;
+
+  if (!video.file) {
+    return (
+      <button type="button" className="pick-file" onClick={() => void attachFile(video.id, "video")}>
+        <FileVideo size={22} />
+        <strong>Escolher o arquivo do vídeo</strong>
+        <span>ou solte ele em qualquer lugar da janela</span>
+      </button>
+    );
+  }
+  return (
+    <div className="files">
+      <div className="file">
+        <div className="screen">
+          {source && broken !== source ? (
+            <video
+              key={source}
+              src={source}
+              poster={thumb ?? undefined}
+              controls
+              preload="metadata"
+              controlsList="nodownload noplaybackrate noremoteplayback"
+              disablePictureInPicture
+              onLoadedMetadata={(e) => measure(e.currentTarget)}
+              onError={() => setBroken(source)}
+            />
+          ) : (
+            <p>{source ? "Sem prévia para este formato. O envio funciona normalmente." : ""}</p>
+          )}
+        </div>
+        <p className="file-name" title={video.file.name}>{video.file.name}</p>
+        <p className="muted small">
+          {[known?.text, formatSize(video.file.size)].filter(Boolean).join(", ")}
+        </p>
+        {known?.long && (
+          <p className="muted small">Com mais de 15 minutos, o canal precisa ter o telefone confirmado no YouTube.</p>
+        )}
+        {!locked && <Button kind="ghost" onClick={() => void attachFile(video.id, "video")}>Trocar vídeo</Button>}
+      </div>
+      <div className="file thumb">
+        {video.thumb ? (
+          <>
+            <div className="screen">{thumb && <img src={thumb} alt="Thumbnail escolhida" />}</div>
+            <p className="file-name" title={video.thumb.name}>{video.thumb.name}</p>
+            {!locked && (
+              <p className="file-actions">
+                <Button kind="ghost" onClick={() => void attachFile(video.id, "thumb")}>Trocar</Button>
+                <IconButton label="Tirar thumbnail" onClick={() => void detachFile(video.id, "thumb")}>
+                  <X size={15} />
+                </IconButton>
+              </p>
+            )}
+          </>
+        ) : (
+          <button type="button" className="pick-file" onClick={() => void attachFile(video.id, "thumb")}>
+            <ImagePlus size={20} />
+            <strong>Thumbnail</strong>
+            <span>{locked ? "Nenhuma foi escolhida" : "JPG ou PNG, opcional"}</span>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Schedule({ video, autosave, disabled }: { video: Video; autosave: Autosave; disabled: boolean }) {
+  const timeZone = useTimeZone();
+  const now = useNow();
+  const savedDay = video.scheduledAt ? dayOf(video.scheduledAt, timeZone) : "";
+  const savedTime = video.scheduledAt ? timeOf(video.scheduledAt, timeZone) : DEFAULT_TIME;
+  // Só o que está sendo digitado fica aqui; o resto vem sempre do que está gravado.
+  const [typing, setTyping] = useState<{ day?: string; time?: string }>({});
+  const day = typing.day ?? savedDay;
+  const time = typing.time ?? savedTime;
+
+  const type = (part: { day?: string; time?: string }) => {
+    const next = { day, time, ...part };
+    setTyping((current) => ({ ...current, ...part }));
+    // Enquanto se digita, o ano passa por valores como 0002.
+    if (next.day >= "2005-01-01" && next.day <= "2100-12-31" && next.time) {
+      autosave.change({ scheduledAt: toInstant(next.day, next.time, timeZone) });
+    } else {
+      autosave.discard("scheduledAt");
+    }
+  };
+
+  // Só esquece o que foi digitado depois de gravar: até lá, o outro campo ainda depende dele.
+  const settle = () => void autosave.flush().then(() => setTyping({}));
+
+  const real = video.visibility === "scheduled";
+  const late = video.scheduledAt && !isDelivered(video.stage) && new Date(video.scheduledAt) < now;
+
+  return (
+    <fieldset className="schedule" disabled={disabled}>
+      <div className="schedule-fields">
+        <Field label="Dia" error={late ? "Essa data já passou." : null}>
+          <input
+            type="date"
+            value={day}
+            min="2005-01-01"
+            max="2100-12-31"
+            onChange={(e) => type({ day: e.target.value })}
+            onBlur={settle}
+          />
+        </Field>
+        <Field label="Horário">
+          <input
+            type="time"
+            value={time}
+            disabled={!day}
+            onChange={(e) => type({ time: e.target.value })}
+            onBlur={settle}
+          />
+        </Field>
+        <IconButton
+          label="Tirar a data"
+          disabled={!video.scheduledAt}
+          onClick={() => {
+            autosave.change({ scheduledAt: null });
+            settle();
+          }}
+        >
+          <CalendarX2 size={17} />
+        </IconButton>
+      </div>
+      <p className="field-hint">
+        {real
+          ? "O YouTube publica nesse horário, mesmo com o computador desligado."
+          : "Aparece só no seu calendário. Para o YouTube publicar sozinho, escolha Agendado."}
+      </p>
+    </fieldset>
+  );
+}
+
+function TemplatePicker({ channelId, onApply }: {
+  channelId: number;
+  onApply: (template: ReturnType<typeof useStore.getState>["templates"][number]) => void;
+}) {
+  const all = useStore((s) => s.templates);
+  const templates = all.filter((t) => t.channelId === channelId);
+  if (templates.length === 0) return null;
+  return (
+    <div className="template-picker">
+      <span className="muted small">Usar modelo:</span>
+      {templates.map((template) => (
+        <Button key={template.id} onClick={() => onApply(template)}>
+          {template.name}
+        </Button>
+      ))}
+    </div>
+  );
+}

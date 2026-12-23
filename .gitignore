@@ -1,0 +1,31 @@
+# Dependências e saídas de build
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# Dados locais do aplicativo
+*.db
+*.db-shm
+*.db-wal
+# Exportações feitas em Configurações
+newzstudio-2*.json
+
+# Credenciais nunca entram no Git
+.env
+.env.*
+!.env.example
+client_secret*.json
+credentials*.json
+token*.json
+
+# Instalador copiado para a pasta do projeto
+*-setup.exe
+
+# Editor e sistema
+# Atalhos guardam caminhos e nomes deste computador
+*.lnk
+.vscode/
+.idea/
+*.log
+Thumbs.db

@@ -1,0 +1,29 @@
+---
+title: NewzStudio
+---
+
+![Logotipo do NewzStudio: uma gota com um botão de play](logo.png)
+
+# NewzStudio
+
+Aplicativo gratuito de Windows para enviar e organizar vídeos de vários canais do YouTube.
+
+1. **Conecte o canal.** O login acontece na página do Google, e o aplicativo nunca vê a sua senha.
+2. **Escolha o vídeo.** Solte o arquivo na janela ou procure no computador.
+3. **Confira e envie.** Todo vídeo começa privado, e nada sai sem você confirmar.
+
+O envio continua de onde parou se a internet cair. Também dá para agendar, anotar ideias e ver o que vem pela frente no calendário.
+
+Tudo fica no seu computador: não há servidor, conta própria nem anúncio.
+
+## Como o aplicativo usa a sua conta do Google
+
+Ele pede duas permissões do YouTube: uma para enviar os vídeos que você confirmou, e outra para ler o nome e a foto do canal e a situação desses vídeos. A autorização fica no cofre de senhas do seu computador, e você pode desconectar quando quiser.
+
+## Saiba mais
+
+- [Política de privacidade](PRIVACIDADE.md)
+- [Termos de uso](TERMOS.md)
+- [Como conectar ao YouTube](CONECTAR-YOUTUBE.md)
+
+O NewzStudio é um projeto independente, sem ligação com o Google ou o YouTube.

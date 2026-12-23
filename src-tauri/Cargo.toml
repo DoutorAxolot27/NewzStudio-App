@@ -1,0 +1,45 @@
+[package]
+name = "newzstudio"
+version = "0.2.0"
+description = "Publica e organiza vídeos de vários canais do YouTube"
+authors = ["NewzStudio"]
+edition = "2021"
+publish = false
+
+[lib]
+name = "newzstudio_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
+
+[dependencies]
+base64 = "0.23"
+chrono = { version = "0.4", default-features = false, features = ["now"] }
+getrandom = "0.4"
+keyring = "4.2"
+open = "5.4"
+rfd = { version = "0.18", default-features = false }
+rusqlite = { version = "0.44", features = ["backup", "bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+tauri = { version = "2.13", features = ["protocol-asset"] }
+tauri-plugin-single-instance = "2.5"
+thiserror = "2"
+# TLS do próprio sistema: programa menor e os mesmos certificados do navegador.
+ureq = { version = "3.6", default-features = false, features = ["json", "native-tls-no-default"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+# Dependências otimizadas também em dev: o SQLite embutido fica muito mais rápido.
+[profile.dev.package."*"]
+opt-level = 1
+debug = false
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+opt-level = "s"
+strip = true

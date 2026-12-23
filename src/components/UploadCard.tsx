@@ -1,0 +1,114 @@
+import { ExternalLink, Pause, Play, RotateCcw, X } from "lucide-react";
+import { useState, type CSSProperties } from "react";
+import { cancelUpload, forgetUpload, openUpload, pauseUpload, resumeUpload, retryThumb } from "../lib/actions";
+import { useTimeZone, useToday } from "../lib/hooks";
+import { isOpen, tell } from "../lib/publish";
+import { openVideo, useStore } from "../lib/store";
+import type { Channel, Upload } from "../lib/types";
+import { Badge, Button, Confirm, IconButton, channelStyle } from "./ui";
+
+/** Um envio, com o andamento e o que dá para fazer com ele. Com `title`, leva ao vídeo. */
+export function UploadCard({ upload, channel, title }: {
+  upload: Upload;
+  channel: Channel | undefined;
+  title?: string;
+}) {
+  const live = useStore((s) => (s.live?.id === upload.id && upload.state === "enviando" ? s.live : null));
+  const today = useToday();
+  const timeZone = useTimeZone();
+  const [canceling, setCanceling] = useState(false);
+  // O pedido leva um instante para valer; até o estado mudar, o botão não aceita outro.
+  const [waiting, setWaiting] = useState(false);
+  const [state, setState] = useState(upload.state);
+  if (state !== upload.state) {
+    setState(upload.state);
+    setWaiting(false);
+  }
+  const ask = (job: Promise<unknown>) => {
+    setWaiting(true);
+    void job.then((ok) => !ok && setWaiting(false));
+  };
+
+  const told = tell(upload, live, today, timeZone);
+  const part = upload.total ? Math.min(1, (live?.sent ?? upload.sent) / upload.total) : 0;
+  const percent = Math.floor(part * 100);
+  const broken = upload.state === "enviado" && upload.remoteState === "recusado";
+
+  return (
+    <div className={`upload ${upload.state}`} style={channelStyle(channel)}>
+      {title !== undefined && <Badge channel={channel} />}
+      <div className="upload-body">
+        {title !== undefined && (
+          <button type="button" className="upload-title" onClick={() => openVideo(upload.videoId)}>
+            {title}
+          </button>
+        )}
+        <p className={`upload-status ${told.tone}`} role={title === undefined ? "status" : undefined}>
+          {waiting && upload.state === "enviando" ? "Parando…" : told.text}
+        </p>
+        {isOpen(upload) && (
+          <div
+            className="bar"
+            role="progressbar"
+            aria-label="Andamento do envio"
+            aria-valuenow={percent}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            style={{ "--part": part } as CSSProperties}
+          />
+        )}
+      </div>
+      {isOpen(upload) && <span className="upload-percent">{percent}%</span>}
+      <div className="upload-actions">
+        {(upload.state === "enviando" || upload.state === "fila") && (
+          <IconButton label="Pausar envio" disabled={waiting} onClick={() => ask(pauseUpload(upload.id))}>
+            <Pause size={16} />
+          </IconButton>
+        )}
+        {(upload.state === "pausado" || upload.state === "falhou") && (
+          <Button onClick={() => void resumeUpload(upload.id)}>
+            <Play size={14} /> {upload.state === "falhou" ? "Tentar de novo" : "Continuar"}
+          </Button>
+        )}
+        {isOpen(upload) && (
+          <IconButton label="Cancelar envio" onClick={() => setCanceling(true)}>
+            <X size={17} />
+          </IconButton>
+        )}
+        {upload.state === "cancelado" && (
+          <IconButton label="Tirar da lista" onClick={() => void forgetUpload(upload.id)}>
+            <X size={17} />
+          </IconButton>
+        )}
+        {upload.state === "enviado" && upload.thumb === "falhou" && (
+          <Button onClick={() => void retryThumb(upload.id)}>
+            <RotateCcw size={14} /> Enviar thumbnail
+          </Button>
+        )}
+        {upload.state === "enviado" && upload.remoteState !== "removido" && (
+          <>
+            {!broken && (
+              <Button onClick={() => void openUpload(upload.id, "watch")}>
+                <ExternalLink size={14} /> Ver
+              </Button>
+            )}
+            <Button onClick={() => void openUpload(upload.id, "studio")} title="Abrir no YouTube Studio">
+              Studio
+            </Button>
+          </>
+        )}
+      </div>
+      {canceling && (
+        <Confirm
+          title="Cancelar este envio?"
+          action="Cancelar envio"
+          keep="Continuar enviando"
+          onConfirm={() => ask(cancelUpload(upload.id))}
+          onClose={() => setCanceling(false)}
+        >
+          O que já foi enviado é descartado. O vídeo e o texto continuam aqui, e dá para enviar de novo do começo.
+        </Confirm>
+      )}
+    </div>
+  );
+}
