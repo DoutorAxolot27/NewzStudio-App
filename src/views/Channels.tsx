@@ -15,7 +15,8 @@ import {
   updateTemplate,
 } from "../lib/actions";
 import { mergeOrder, moveItem, useSort } from "../lib/sort";
-import { connect, useStore } from "../lib/store";
+import { presetOf, tellPreset } from "../lib/publish";
+import { connect, editPreset, useStore } from "../lib/store";
 import { DESCRIPTION_MAX, parseTags, plural, tagsError } from "../lib/text";
 import type { Channel, ChannelInput, Profile, Template } from "../lib/types";
 
@@ -80,6 +81,7 @@ export function Channels() {
           <ModalHeader title={form === "new" ? "Novo canal" : "Editar canal"} />
           {form !== "new" && <Youtube channel={form} />}
           <ChannelForm channel={form === "new" ? null : form} />
+          {form !== "new" && <Presets channelId={form.id} />}
           {form !== "new" && <Templates channelId={form.id} />}
         </Modal>
       )}
@@ -278,7 +280,7 @@ function ChannelForm({ channel }: { channel: Channel | null }) {
           onConfirm={() => void deleteChannel(channel.id).then((ok) => ok && close())}
           onClose={() => setConfirming(false)}
         >
-          Os modelos dele também serão apagados{linked && ", e a autorização do YouTube é cancelada"}. Um canal com vídeos
+          O padrão e os modelos dele também serão apagados{linked && ", e a autorização do YouTube é cancelada"}. Um canal com vídeos
           aqui não pode ser excluído. No YouTube, nada muda.
         </Confirm>
       )}
@@ -306,6 +308,33 @@ function ProfileForm({ profile }: { profile: Profile | null }) {
         </Button>
       </div>
     </form>
+  );
+}
+
+function Presets({ channelId }: { channelId: number }) {
+  const presets = useStore((s) => s.presets);
+  const rows = [
+    { format: "video", label: "Vídeos longos" },
+    { format: "short", label: "Shorts" },
+  ] as const;
+  return (
+    <section className="templates">
+      <header>
+        <h3>Padrão dos vídeos</h3>
+      </header>
+      <p className="muted">Título, descrição, horários e o que mais se repete já vêm prontos em cada vídeo novo.</p>
+      <ul>
+        {rows.map(({ format, label }) => (
+          <li key={format}>
+            <button type="button" className="row" onClick={() => editPreset({ channelId, format })}>
+              <span className="row-title">{label}</span>
+              <span className="muted small clip">{tellPreset(presetOf(presets, channelId, format)) || "Nada ainda"}</span>
+              <span className="link small">Mudar</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

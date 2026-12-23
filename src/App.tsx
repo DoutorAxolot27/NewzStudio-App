@@ -3,7 +3,9 @@ import { useEffect } from "react";
 import { Connect } from "./components/Connect";
 import { Copies } from "./components/Copies";
 import { DropFiles } from "./components/DropFiles";
+import { MeasureFiles } from "./components/MeasureFiles";
 import { NewVideo } from "./components/NewVideo";
+import { PresetDialog } from "./components/PresetDialog";
 import { Search } from "./components/Search";
 import { Sidebar } from "./components/Sidebar";
 import { Toasts } from "./components/Toasts";
@@ -42,6 +44,7 @@ export function App() {
   const composing = useStore((s) => s.composing);
   const searching = useStore((s) => s.searching);
   const connecting = useStore((s) => s.connecting);
+  const presetting = useStore((s) => s.presetting);
   const today = useToday();
 
   useSafeClose();
@@ -105,7 +108,9 @@ export function App() {
       {editing !== null && <VideoEditor key={editing} id={editing} />}
       {composing !== null && <NewVideo defaults={composing} />}
       {searching && <Search />}
-      {connecting && <Connect channelId={connecting.channelId} />}
+      {presetting && <PresetDialog {...presetting} />}
+      {connecting && <Connect {...connecting} />}
+      <MeasureFiles />
       <DropFiles />
       <Toasts />
     </div>

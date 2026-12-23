@@ -6,6 +6,9 @@ import type {
   Copy,
   FileKind,
   GoogleState,
+  Playlist,
+  Preset,
+  PresetInput,
   Profile,
   Project,
   ProjectInput,
@@ -19,6 +22,7 @@ import type {
   TaskPatch,
   Template,
   TemplateInput,
+  Trashed,
   Video,
   VideoInput,
   VideoPatch,
@@ -46,7 +50,12 @@ export const api = {
   updateVideo: (id: number, patch: VideoPatch) => invoke<Video>("video_update", { id, patch }),
   moveVideo: (id: number, stage: Stage, before: number | null) =>
     invoke<{ video: Video; order: number[] }>("video_move", { id, stage, before }),
+  /** Vai para a lixeira, de onde dá para trazer de volta. */
   deleteVideo: (id: number) => invoke<void>("video_delete", { id }),
+  restoreVideo: (id: number) => invoke<{ video: Video; tasks: Task[] }>("video_restore", { id }),
+  trash: () => invoke<Trashed[]>("trash_list"),
+  /** Apaga de vez um vídeo da lixeira ou, com `null`, todos. */
+  emptyTrash: (id: number | null) => invoke<void>("trash_empty", { id }),
 
   createTask: (input: TaskInput) => invoke<Task>("task_create", { input }),
   updateTask: (id: number, patch: TaskPatch) => invoke<Task>("task_update", { id, patch }),
@@ -58,10 +67,15 @@ export const api = {
     invoke<Template>("template_update", { id, input }),
   deleteTemplate: (id: number) => invoke<void>("template_delete", { id }),
 
+  /** Com `waiting`, os vídeos que ainda não foram enviados também mudam. */
+  savePreset: (channelId: number, format: Preset["format"], input: PresetInput, waiting: boolean) =>
+    invoke<{ preset: Preset; videos: Video[] }>("preset_save", { channelId, format, input, waiting }),
+
   updateSettings: (patch: Partial<Settings>) => invoke<Settings>("settings_update", { patch }),
 
   copies: () => invoke<Copy[]>("copy_list"),
   dailyCopy: () => invoke<boolean>("copy_daily"),
+  deleteCopy: (name: string) => invoke<void>("copy_delete", { name }),
   restoreCopy: (name: string) => invoke<Replaced>("copy_restore", { name }),
   /** Estes dois abrem a janela de arquivos do Windows e devolvem `null` se ela for cancelada. */
   exportData: () => invoke<string | null>("data_export"),
@@ -75,11 +89,19 @@ export const api = {
   detachFile: (videoId: number, kind: FileKind) => invoke<Video>("file_detach", { videoId, kind }),
   previewFile: (videoId: number, kind: FileKind) => invoke<string>("file_preview", { videoId, kind }),
 
+  measureFile: (videoId: number, width: number, height: number, seconds: number) =>
+    invoke<Video>("file_measure", { videoId, width, height, seconds }),
+
   chooseCredential: () => invoke<GoogleState | null>("google_credential"),
   removeCredential: () => invoke<GoogleState>("google_credential_remove"),
   /** Sem canal, cria um a partir do que a pessoa escolher no Google. `null` se ela desistir. */
-  connect: (channelId: number | null) =>
-    invoke<{ id: number; channels: Channel[]; connections: Connection[] } | null>("channel_connect", { channelId }),
+  connect: (channelId: number | null, playlists: boolean) =>
+    invoke<{ id: number; channels: Channel[]; connections: Connection[]; playlists: Playlist[] } | null>(
+      "channel_connect",
+      { channelId, playlists },
+    ),
+  /** Busca no YouTube as playlists do canal e devolve as de todos. */
+  syncPlaylists: (id: number) => invoke<Playlist[]>("channel_playlists", { id }),
   stopConnecting: () => invoke<void>("channel_connect_stop"),
   disconnect: (id: number) => invoke<{ revoked: boolean }>("channel_disconnect", { id }),
 
@@ -88,9 +110,10 @@ export const api = {
   resumeUpload: (id: number) => invoke<void>("upload_resume", { id }),
   cancelUpload: (id: number) => invoke<void>("upload_cancel", { id }),
   forgetUpload: (id: number) => invoke<void>("upload_forget", { id }),
-  retryThumb: (id: number) => invoke<void>("upload_retry_thumb", { id }),
+  /** Tenta de novo a thumbnail e as playlists que não deram certo. */
+  retryUpload: (id: number) => invoke<void>("upload_retry", { id }),
   openUpload: (id: number, page: "watch" | "studio") => invoke<void>("upload_open", { id, page }),
-  openSite: (site: "terms" | "privacy" | "permissions" | "cloud") => invoke<void>("site_open", { site }),
+  openSite: (site: "terms" | "privacy" | "permissions" | "cloud" | "emgn") => invoke<void>("site_open", { site }),
 };
 
 /** O backend devolve `{ code, message }`; falhas do próprio Tauri chegam como texto. */

@@ -1,7 +1,8 @@
 /** O que falta para enviar, em que pé está cada envio e como dizer isso. */
-import { dayOf, relativeDay, timeOf } from "./dates";
+import { addDays, dayOf, daysBetween, formatDay, relativeDay, timeOf, toInstant } from "./dates";
 import { STAGES } from "./stages";
-import type { Connection, Live, Stage, Upload, Video, Visibility } from "./types";
+import { TITLE_MAX } from "./text";
+import type { Connection, FileInfo, Format, Live, Preset, PresetInput, Stage, Upload, Video, Visibility } from "./types";
 
 export const VISIBILITIES: { id: Visibility; label: string; hint: string }[] = [
   { id: "private", label: "Privado", hint: "Só você vê. Dá para publicar depois pelo YouTube Studio." },
@@ -52,6 +53,7 @@ export function missing(video: Video, connection: Connection | undefined, now: D
   }
   if (!connection) list.push("conectar o canal ao YouTube");
   else if (connection.status !== "ok") list.push("conectar o canal de novo");
+  else if (video.playlists.length > 0 && !connection.playlists) list.push("permitir as playlists ou desmarcar todas");
   return list;
 }
 
@@ -88,6 +90,14 @@ export function statusLabel(stage: Stage, planning: boolean): string {
   return "A publicar";
 }
 
+/** “hoje 18:00”, “amanhã 12:00”, “sáb, 26 18:00”: curto, para caber em um botão. */
+export function slotLabel(instant: string, today: string, timeZone: string): string {
+  const day = dayOf(instant, timeZone);
+  const near = daysBetween(today, day) < 2;
+  const name = near ? relativeDay(day, today) : formatDay(day, { weekday: "short", day: "numeric" }).replace(".", "");
+  return `${name} ${timeOf(instant, timeZone)}`;
+}
+
 export const when = (instant: string, today: string, timeZone: string) =>
   `${relativeDay(dayOf(instant, timeZone), today)} às ${timeOf(instant, timeZone)}`;
 
@@ -115,6 +125,7 @@ export function tell(upload: Upload, live: Live | null, today: string, timeZone:
       break;
   }
   if (upload.error) return { text: upload.error, tone: "warn" };
+  if (upload.playlists === "falhou") return { text: upload.playlistsError, tone: "warn" };
   if (upload.remoteState === "removido") return { text: "Não está mais no YouTube", tone: "warn" };
   if (upload.remotePrivacy === "public") return { text: "Público no YouTube", tone: "good" };
   if (upload.visibility === "scheduled" && upload.publishAt) {
@@ -154,9 +165,74 @@ export function formatDuration(seconds: number): string {
   return hours ? `${hours}:${pad(minutes)}:${pad(total % 60)}` : `${minutes}:${pad(total % 60)}`;
 }
 
-/** O YouTube trata como Short o vídeo em pé ou quadrado de até 3 minutos. */
-export const isShort = (width: number, height: number, seconds: number) =>
-  width > 0 && height >= width && seconds <= 180;
+/** Quem decide se é um Short é o YouTube, pelo arquivo. Se a escolha não bate com ele, melhor avisar antes. */
+export function formatClash(format: Format, file: FileInfo | null): string | null {
+  if (!file?.shape || format === "live" || file.shape.short === (format === "short")) return null;
+  const { width, height } = file.shape;
+  if (file.shape.short) return "Este arquivo está em pé e tem até 3 minutos: o YouTube vai mostrar como Short.";
+  return height < width
+    ? "Este arquivo está deitado: o YouTube vai mostrar como vídeo comum, não como Short."
+    : "Este arquivo tem mais de 3 minutos: o YouTube vai mostrar como vídeo comum, não como Short.";
+}
+
+/** Igual a `PresetInput::default` em `presets.rs`: como um vídeo nasce sem nenhum padrão. */
+export const BLANK_PRESET: PresetInput = {
+  titleStart: "",
+  titleEnd: "",
+  description: "",
+  tags: [],
+  category: "22",
+  language: "pt-BR",
+  visibility: "private",
+  madeForKids: null,
+  playlists: [],
+  times: [],
+};
+
+/** O mesmo que `retitle` faz no backend com um título novo. */
+export function dressTitle(title: string, preset: Pick<PresetInput, "titleStart" | "titleEnd">): string {
+  const [start, end] = [preset.titleStart.trim(), preset.titleEnd.trim()];
+  const dressed = [title.startsWith(start) ? "" : start, title, title.endsWith(end) ? "" : end].filter(Boolean).join(" ");
+  return [...dressed].length > TITLE_MAX ? title : dressed;
+}
+
+/** Uma live usa o padrão dos vídeos longos. */
+export const presetFormat = (format: Format) => (format === "short" ? "short" : "video");
+export const presetOf = (presets: Preset[], channelId: number, format: Format) =>
+  presets.find((p) => p.channelId === channelId && p.format === presetFormat(format));
+
+/** O que o padrão já deixa pronto, em poucas palavras. */
+export function tellPreset(preset: PresetInput | undefined): string {
+  if (!preset) return "";
+  const parts = [
+    (preset.titleStart || preset.titleEnd) && "título",
+    preset.description && "descrição",
+    preset.tags.length > 0 && "tags",
+    preset.playlists.length > 0 && "playlists",
+    preset.madeForKids !== null && "a resposta sobre crianças",
+    preset.visibility !== "private" && visibilityLabel(preset.visibility).toLowerCase(),
+  ].filter((part) => typeof part === "string" && part !== "");
+  return list.format(parts as string[]);
+}
+
+/** Horários de quem ainda não escolheu os seus. */
+export const COMMON_TIMES = ["12:00", "18:00", "20:00"];
+
+/** Os próximos horários livres do canal: já passou, está em cima da hora ou tem outro vídeo, não serve. */
+export function nextSlots(times: string[], taken: string[], now: Date, timeZone: string, count = 4): string[] {
+  const busy = new Set(taken.map((instant) => Date.parse(instant)));
+  const first = now.getTime() + MARGIN_MS + 60_000;
+  const slots: string[] = [];
+  let day = dayOf(now, timeZone);
+  for (let i = 0; i < 60 && slots.length < count; i++, day = addDays(day, 1)) {
+    for (const time of times.length ? times : COMMON_TIMES) {
+      const instant = toInstant(day, time, timeZone);
+      const at = Date.parse(instant);
+      if (at >= first && !busy.has(at) && slots.length < count) slots.push(instant);
+    }
+  }
+  return slots;
+}
 
 export interface Step {
   title: string;

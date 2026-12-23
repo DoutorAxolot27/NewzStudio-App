@@ -12,7 +12,7 @@ export const STAGES: { id: Stage; label: string }[] = [
 ];
 
 export const FORMATS: { id: Format; label: string }[] = [
-  { id: "video", label: "Vídeo" },
+  { id: "video", label: "Vídeo longo" },
   { id: "short", label: "Short" },
   { id: "live", label: "Live" },
 ];

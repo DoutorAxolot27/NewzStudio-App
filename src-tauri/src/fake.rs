@@ -49,6 +49,11 @@ pub struct World {
     /// Vídeos no canal, como a API os devolve.
     pub videos: Vec<Value>,
     pub thumbs: Vec<(String, Vec<u8>)>,
+    pub playlists: Vec<(&'static str, &'static str)>,
+    /// O que foi colocado em cada playlist: (playlist, vídeo).
+    pub listed: Vec<(String, String)>,
+    /// O que dá errado ao colocar em playlists. Sem código, coloca e cai antes de responder.
+    pub refuse_list: VecDeque<(u16, &'static str)>,
     pub dropped: usize,
     pub revoked: usize,
     pub chunked: bool,
@@ -117,6 +122,9 @@ impl Fake {
             sessions: Vec::new(),
             videos: Vec::new(),
             thumbs: Vec::new(),
+            playlists: vec![("PLa", "Aulas"), ("PLb", "Curtos")],
+            listed: Vec::new(),
+            refuse_list: VecDeque::new(),
             dropped: 0,
             revoked: 0,
             chunked: false,
@@ -284,6 +292,53 @@ fn answer(
                 "contentDetails": {"relatedPlaylists": {"uploads": "UU1"}},
             }]}),
         ),
+        ("GET", "/youtube/v3/playlists") => {
+            assert_eq!(get("mine"), "true");
+            // Uma por página, para a segunda também ser pedida.
+            let page: usize = get("pageToken").parse().unwrap_or(0);
+            let items: Vec<Value> = world
+                .playlists
+                .get(page)
+                .map(|(id, title)| json!({"id": id, "snippet": {"title": title}}))
+                .into_iter()
+                .collect();
+            let mut body = json!({"items": items});
+            if page + 1 < world.playlists.len() {
+                body["nextPageToken"] = (page + 1).to_string().into();
+            }
+            reply(200, body)
+        }
+        ("GET", "/youtube/v3/playlistItems") if !get("videoId").is_empty() => {
+            let wanted = (get("playlistId"), get("videoId"));
+            if !world.playlists.iter().any(|(id, _)| *id == wanted.0) {
+                return failure(404, "playlistNotFound");
+            }
+            let found = world.listed.iter().filter(|item| **item == wanted);
+            let items: Vec<Value> = found.map(|_| json!({"id": "item"})).collect();
+            reply(200, json!({"items": items}))
+        }
+        ("POST", "/youtube/v3/playlistItems") => {
+            assert_eq!(get("part"), "snippet");
+            let item: Value = serde_json::from_slice(&body).unwrap();
+            let resource = &item["snippet"]["resourceId"];
+            assert_eq!(resource["kind"], "youtube#video");
+            let text = |value: &Value| value.as_str().unwrap().to_owned();
+            let pair = (
+                text(&item["snippet"]["playlistId"]),
+                text(&resource["videoId"]),
+            );
+            match world.refuse_list.pop_front() {
+                Some((0, _)) => {
+                    world.listed.push(pair);
+                    None
+                }
+                Some((status, reason)) => failure(status, reason),
+                None => {
+                    world.listed.push(pair);
+                    reply(200, json!({}))
+                }
+            }
+        }
         ("GET", "/youtube/v3/playlistItems") => {
             assert_eq!(get("playlistId"), "UU1");
             let items: Vec<Value> = world

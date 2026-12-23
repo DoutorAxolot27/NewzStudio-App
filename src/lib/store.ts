@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { api, messageOf } from "./api";
-import type { Format, Live, News, Snapshot, Stage } from "./types";
+import type { Format, Live, News, Preset, Snapshot, Stage, Video } from "./types";
 
 export type View =
   | "publicar"
@@ -24,6 +24,13 @@ export interface Toast {
   id: number;
   text: string;
   kind: "info" | "error";
+  action?: { label: string; run: () => void };
+}
+
+/** Padrão aberto para mudar. */
+export interface Presetting {
+  channelId: number;
+  format: Preset["format"];
 }
 
 interface State extends Snapshot {
@@ -38,7 +45,10 @@ interface State extends Snapshot {
   /** Canal que recebe os próximos vídeos escolhidos ou soltos; vale o primeiro se não existir. */
   publishTo: number;
   /** Conexão com o YouTube em andamento. Sem canal, um novo é criado; `null` quando fechada. */
-  connecting: { channelId: number | null } | null;
+  connecting: { channelId: number | null; playlists: boolean } | null;
+  presetting: Presetting | null;
+  /** O que mudou em cada vídeo sem ter sido digitado, para um editor aberto mostrar. */
+  refilled: ReadonlyMap<number, Partial<Video>>;
   live: Live | null;
   toasts: Toast[];
 }
@@ -52,6 +62,8 @@ export const useStore = create<State>()(() => ({
   searching: false,
   publishTo: 0,
   connecting: null,
+  presetting: null,
+  refilled: new Map(),
   live: null,
   toasts: [],
   profiles: [],
@@ -60,6 +72,8 @@ export const useStore = create<State>()(() => ({
   videos: [],
   tasks: [],
   templates: [],
+  presets: [],
+  playlists: [],
   connections: [],
   uploads: [],
   google: { ready: false, builtIn: false },
@@ -72,16 +86,17 @@ export const openVideo = (id: number | null) => useStore.setState({ editing: id 
 export const compose = (defaults: VideoDefaults | null) =>
   useStore.setState({ composing: defaults });
 export const search = (searching: boolean) => useStore.setState({ searching });
-export const connect = (channelId: number | null) => useStore.setState({ connecting: { channelId } });
+/** Com `playlists`, a janela já vem pedindo essa permissão. */
+export const connect = (channelId: number | null, playlists = false) =>
+  useStore.setState({ connecting: { channelId, playlists } });
+export const editPreset = (presetting: Presetting | null) => useStore.setState({ presetting });
 
 let toastId = 0;
-export function toast(text: string, kind: Toast["kind"] = "info") {
+export const dismiss = (id: number) => useStore.setState((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
+export function toast(text: string, kind: Toast["kind"] = "info", action?: Toast["action"]) {
   const id = ++toastId;
-  useStore.setState((s) => ({ toasts: [...s.toasts.slice(-2), { id, text, kind }] }));
-  setTimeout(
-    () => useStore.setState((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
-    kind === "error" ? 7000 : 3200,
-  );
+  useStore.setState((s) => ({ toasts: [...s.toasts.slice(-2), { id, text, kind, action }] }));
+  setTimeout(() => dismiss(id), action ? 9000 : kind === "error" ? 7000 : 3200);
 }
 
 let latest: News | null = null;
@@ -122,6 +137,12 @@ export function enqueue<T>(job: () => Promise<T>): Promise<T> {
   tail = run.catch(() => undefined);
   return run;
 }
+
+/** Um por tela aberta com salvamento automático: grava o que falta e diz se conseguiu. */
+export const openSaves = new Set<() => Promise<boolean>>();
+
+/** Grava agora o que ainda está sendo digitado, em todas as telas. */
+export const saveAll = async () => (await Promise.all([...openSaves].map((save) => save()))).every(Boolean);
 
 /** Termina quando não há mais nenhuma gravação na fila. */
 export async function settled() {

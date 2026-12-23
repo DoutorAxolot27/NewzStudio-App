@@ -43,8 +43,20 @@ fn from_row(row: &Row) -> rusqlite::Result<Task> {
     })
 }
 
+/// As de um vídeo na lixeira esperam lá com ele.
 pub fn list(db: &Connection) -> Result<Vec<Task>> {
-    let mut statement = db.prepare("SELECT * FROM tasks ORDER BY id")?;
+    read(db, "WHERE v.deleted_at IS NULL")
+}
+
+/// Também as da lixeira.
+pub fn list_all(db: &Connection) -> Result<Vec<Task>> {
+    read(db, "")
+}
+
+fn read(db: &Connection, condition: &str) -> Result<Vec<Task>> {
+    let mut statement = db.prepare(&format!(
+        "SELECT t.* FROM tasks t LEFT JOIN videos v ON v.id = t.video_id {condition} ORDER BY t.id"
+    ))?;
     let rows = statement.query_map([], from_row)?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }

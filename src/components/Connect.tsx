@@ -6,19 +6,22 @@ import { toast, useStore } from "../lib/store";
 import { Button, Modal, ModalHeader, useClose } from "./ui";
 
 /** Liga um canal ao YouTube. O login acontece no navegador, na página do próprio Google. */
-export function Connect({ channelId }: { channelId: number | null }) {
+export function Connect(props: { channelId: number | null; playlists: boolean }) {
   const ready = useStore((s) => s.google.ready);
   return (
     <Modal label="Conectar ao YouTube" onClose={() => useStore.setState({ connecting: null })}>
       <ModalHeader title={ready ? "Conectar ao YouTube" : "Preparar o acesso ao YouTube"} />
-      {ready ? <Login channelId={channelId} /> : <Credential />}
+      {ready ? <Login {...props} /> : <Credential />}
     </Modal>
   );
 }
 
-function Login({ channelId }: { channelId: number | null }) {
+function Login({ channelId, playlists }: { channelId: number | null; playlists: boolean }) {
   const close = useClose();
-  const expected = useStore((s) => s.connections.find((c) => c.channelId === channelId)?.title);
+  const link = useStore((s) => s.connections.find((c) => c.channelId === channelId));
+  const expected = link?.title;
+  // Quem já permitiu continua permitindo ao conectar de novo.
+  const [lists, setLists] = useState(playlists || link?.playlists === true);
   const [waiting, setWaiting] = useState(false);
   const [problem, setProblem] = useState("");
   const [policy, setPolicy] = useState(false);
@@ -37,11 +40,14 @@ function Login({ channelId }: { channelId: number | null }) {
     setWaiting(true);
     active.current = true;
     try {
-      const result = await api.connect(channelId);
+      const result = await api.connect(channelId, lists);
       if (result) {
-        useStore.setState({ channels: result.channels, connections: result.connections });
-        const title = result.connections.find((c) => c.channelId === result.id)?.title;
-        toast(`“${title}” está conectado.`);
+        const { channels, connections } = result;
+        useStore.setState({ channels, connections, playlists: result.playlists });
+        const made = connections.find((c) => c.channelId === result.id);
+        if (lists && !made?.playlists) {
+          toast(`“${made?.title}” está conectado, mas sem a permissão das playlists.`, "error");
+        } else toast(`“${made?.title}” está conectado.`);
         close();
       }
     } catch (error) {
@@ -63,8 +69,21 @@ function Login({ channelId }: { channelId: number | null }) {
           Se aparecer “O Google não verificou este app”, é porque a credencial é sua e não passou pela análise do Google.
           Clique em Continuar ou, se não houver, em Avançado e em Acessar.
         </li>
-        <li>Deixe as duas permissões marcadas: uma envia os vídeos, a outra só lê o nome do canal e a situação deles.</li>
+        <li>
+          Deixe todas as permissões marcadas: uma envia os vídeos, a outra só lê o nome do canal e a situação deles
+          {lists && ", e a terceira cuida das playlists"}.
+        </li>
       </ol>
+      <label className="check">
+        <input type="checkbox" checked={lists} disabled={waiting} onChange={(e) => setLists(e.target.checked)} />
+        <span>
+          Também colocar os vídeos em playlists
+          <small>
+            Para isso, o Google só oferece uma permissão ampla, de gerenciar o canal. O NewzStudio a usa apenas para ver as
+            suas playlists e pôr nelas os vídeos que você enviar.
+          </small>
+        </span>
+      </label>
       <p className="muted small">
         O aplicativo nunca vê sua senha. A autorização fica no cofre de senhas deste computador, e você pode desconectar
         quando quiser. O NewzStudio usa os Serviços de API do YouTube.{" "}
@@ -160,6 +179,10 @@ export function Privacy({ onClose }: { onClose: () => void }) {
           <li>
             <Check size={15} /> Para isso, ele lê o nome, a foto e o identificador do canal e a situação dos vídeos que você
             enviou por aqui. Ele não lê comentários, inscritos nem estatísticas.
+          </li>
+          <li>
+            <Check size={15} /> Se você permitir as playlists, ele também lê o nome delas e coloca nelas os vídeos que você
+            marcar. Nada mais é criado, mudado ou apagado no canal.
           </li>
           <li><Check size={15} /> A autorização e a credencial ficam no cofre de senhas do sistema. Elas não entram nas cópias nem na exportação.</li>
           <li><Check size={15} /> Desconectar um canal apaga a autorização daqui e pede ao Google para cancelá-la.</li>

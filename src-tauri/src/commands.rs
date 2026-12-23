@@ -7,6 +7,8 @@ use crate::copies::{self, Copy};
 use crate::db::{self, Store};
 use crate::error::{AppError, Result};
 use crate::files::{self, FileRef, Kind};
+use crate::playlists::{self, Playlist};
+use crate::presets::{self, Preset, PresetInput};
 use crate::projects::{self, Project, ProjectInput};
 use crate::sender::Studio;
 use crate::settings::{self, Settings, SettingsPatch};
@@ -14,7 +16,7 @@ use crate::tasks::{self, Task, TaskInput, TaskPatch};
 use crate::templates::{self, Template, TemplateInput};
 use crate::transfer;
 use crate::uploads::{self, Seen, Upload};
-use crate::videos::{self, Moved, Video, VideoInput, VideoPatch};
+use crate::videos::{self, Moved, Trashed, Video, VideoInput, VideoPatch};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -33,6 +35,8 @@ pub struct Snapshot {
     videos: Vec<Video>,
     tasks: Vec<Task>,
     templates: Vec<Template>,
+    presets: Vec<Preset>,
+    playlists: Vec<Playlist>,
     connections: Vec<Link>,
     uploads: Vec<Upload>,
     google: GoogleState,
@@ -52,6 +56,8 @@ pub fn load(db: Db, studio: Post) -> Result<Snapshot> {
             videos: videos::list(c)?,
             tasks: tasks::list(c)?,
             templates: templates::list(c)?,
+            presets: presets::list(c)?,
+            playlists: playlists::list(c)?,
             connections: accounts::list(c)?,
             uploads: uploads::list(c)?,
             google,
@@ -129,9 +135,45 @@ pub fn video_move(db: Db, id: i64, stage: String, before: Option<i64>) -> Result
     db.with(|c| videos::move_to(c, id, &stage, before))
 }
 
+/// Vai para a lixeira. O vídeo do computador e o do YouTube não são tocados.
 #[command(async)]
-pub fn video_delete(db: Db, id: i64) -> Result<()> {
-    db.with(|c| videos::delete(c, id))
+pub fn video_delete(db: Db, studio: Post, id: i64) -> Result<()> {
+    db.with(|c| videos::delete(c, id))?;
+    studio.changed(id);
+    Ok(())
+}
+
+#[derive(Serialize)]
+pub struct Restored {
+    video: Video,
+    tasks: Vec<Task>,
+}
+
+#[command(async)]
+pub fn video_restore(db: Db, studio: Post, id: i64) -> Result<Restored> {
+    let restored = db.with(|c| {
+        videos::restore(c, id)?;
+        Ok(Restored {
+            video: videos::get(c, id)?,
+            tasks: tasks::list(c)?,
+        })
+    })?;
+    studio.changed(id);
+    Ok(restored)
+}
+
+#[command(async)]
+pub fn trash_list(db: Db) -> Result<Vec<Trashed>> {
+    db.with(|c| videos::trash(c))
+}
+
+/// Apaga de vez um vídeo da lixeira ou, sem `id`, todos.
+#[command(async)]
+pub fn trash_empty(db: Db, id: Option<i64>) -> Result<()> {
+    db.with(|c| match id {
+        Some(id) => videos::destroy(c, id),
+        None => videos::empty_trash(c),
+    })
 }
 
 #[command(async)]
@@ -162,6 +204,17 @@ pub fn template_update(db: Db, id: i64, input: TemplateInput) -> Result<Template
 #[command(async)]
 pub fn template_delete(db: Db, id: i64) -> Result<()> {
     db.with(|c| templates::delete(c, id))
+}
+
+#[command(async)]
+pub fn preset_save(
+    db: Db,
+    channel_id: i64,
+    format: String,
+    input: PresetInput,
+    waiting: bool,
+) -> Result<presets::Changed> {
+    db.with(|c| presets::change(c, channel_id, &format, input, waiting))
 }
 
 #[command(async)]
@@ -198,7 +251,17 @@ pub fn copy_list(db: Db) -> Vec<Copy> {
 
 #[command(async)]
 pub fn copy_daily(db: Db) -> Result<bool> {
-    db.with(|c| copies::daily(c, db.dir()))
+    db.with(|c| {
+        let made = copies::daily(c, db.dir())?;
+        // Só depois da cópia, que ainda guarda o que sai da lixeira.
+        videos::purge(c)?;
+        Ok(made)
+    })
+}
+
+#[command(async)]
+pub fn copy_delete(db: Db, name: String) -> Result<()> {
+    copies::delete(db.dir(), &name)
 }
 
 #[command(async)]
@@ -327,6 +390,12 @@ pub fn file_detach(db: Db, video_id: i64, kind: Kind) -> Result<Video> {
     db.with(|c| files::detach(c, video_id, kind))
 }
 
+/// Guarda as medidas que a tela leu do arquivo.
+#[command(async)]
+pub fn file_measure(db: Db, video_id: i64, width: i64, height: i64, seconds: f64) -> Result<Video> {
+    db.with(|c| files::measure(c, video_id, width, height, seconds))
+}
+
 /// Libera a leitura só deste arquivo, para a prévia, e devolve o endereço dele.
 #[command(async)]
 pub fn file_preview(app: AppHandle, db: Db, video_id: i64, kind: Kind) -> Result<PathBuf> {
@@ -377,6 +446,7 @@ pub struct Connected {
     id: i64,
     channels: Vec<Channel>,
     connections: Vec<Link>,
+    playlists: Vec<Playlist>,
 }
 
 #[command]
@@ -384,9 +454,10 @@ pub async fn channel_connect(
     studio: Post<'_>,
     window: WebviewWindow,
     channel_id: Option<i64>,
+    playlists: bool,
 ) -> Result<Option<Connected>> {
     let connected = apart(studio, move |studio| {
-        let Some(id) = studio.connect(channel_id)? else {
+        let Some(id) = studio.connect(channel_id, playlists)? else {
             return Ok(None);
         };
         studio.store.with(|c| {
@@ -394,6 +465,7 @@ pub async fn channel_connect(
                 id,
                 channels: channels::list_channels(c)?,
                 connections: accounts::list(c)?,
+                playlists: playlists::list(c)?,
             }))
         })
     })
@@ -408,6 +480,11 @@ pub async fn channel_connect(
 #[command(async)]
 pub fn channel_connect_stop(studio: Post) {
     studio.stop_connecting();
+}
+
+#[command]
+pub async fn channel_playlists(studio: Post<'_>, id: i64) -> Result<Vec<Playlist>> {
+    apart(studio, move |studio| studio.sync_playlists(id)).await
 }
 
 #[command]
@@ -450,8 +527,8 @@ pub fn upload_forget(db: Db, studio: Post, id: i64) -> Result<()> {
 }
 
 #[command(async)]
-pub fn upload_retry_thumb(studio: Post, id: i64) -> Result<()> {
-    studio.retry_thumb(id)
+pub fn upload_retry(studio: Post, id: i64) -> Result<()> {
+    studio.retry(id)
 }
 
 #[derive(Deserialize)]
@@ -488,6 +565,7 @@ pub enum Site {
     Privacy,
     Permissions,
     Cloud,
+    Emgn,
 }
 
 /// A tela só escolhe entre estes endereços; nunca manda um.
@@ -498,5 +576,6 @@ pub fn site_open(studio: Post, site: Site) -> Result<()> {
         Site::Privacy => "https://policies.google.com/privacy",
         Site::Permissions => "https://security.google.com/settings/security/permissions",
         Site::Cloud => "https://console.cloud.google.com/",
+        Site::Emgn => "https://emgngroup.com/",
     })
 }

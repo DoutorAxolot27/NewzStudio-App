@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useStore } from "../lib/store";
+import { dismiss, useStore } from "../lib/store";
 
 export function Toasts() {
   const toasts = useStore((s) => s.toasts);
@@ -16,9 +16,21 @@ export function Toasts() {
   return (
     <div ref={ref} popover="manual" className="toasts" role="status">
       {toasts.map((toast) => (
-        <p key={toast.id} className={`toast ${toast.kind}`}>
-          {toast.text}
-        </p>
+        <div key={toast.id} className={`toast ${toast.kind}`}>
+          <p>{toast.text}</p>
+          {toast.action && (
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                toast.action!.run();
+                dismiss(toast.id);
+              }}
+            >
+              {toast.action.label}
+            </button>
+          )}
+        </div>
       ))}
     </div>
   );

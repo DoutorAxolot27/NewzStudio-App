@@ -1,7 +1,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { dayOf, isTimeZone } from "./dates";
-import { settled, toast, useStore } from "./store";
+import { openSaves, saveAll, settled, toast, useStore } from "./store";
 
 /** Fuso deste computador. */
 export const systemTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -55,9 +55,6 @@ export type SaveStatus = "idle" | "pending" | "saved" | "error";
 
 const DELAY_MS = 500;
 
-/** Um por tela aberta com salvamento automático: grava o que falta e diz se conseguiu. */
-const openSaves = new Set<() => Promise<boolean>>();
-
 /** Mais que os 5 segundos que o banco espera quando outro programa o está usando. */
 const CLOSE_LIMIT_MS = 8000;
 const INSIST_MS = 15_000;
@@ -70,9 +67,9 @@ export function useSafeClose() {
   useEffect(() => {
     let warnedAt = 0;
     const unlisten = getCurrentWindow().onCloseRequested(async (event) => {
-      const saving = Promise.all([...openSaves].map((save) => save())).then(async (done) => {
+      const saving = saveAll().then(async (done) => {
         await settled();
-        return done.every(Boolean);
+        return done;
       });
       const limit = new Promise<boolean>((done) => setTimeout(() => done(false), CLOSE_LIMIT_MS));
       const saved = await Promise.race([saving, limit]);
@@ -132,6 +129,9 @@ export function useAutosave<P extends object>(save: (patch: P) => Promise<boolea
     delete pending.current[key];
   }, []);
 
+  /** Este campo ainda tem algo digitado que não foi gravado. */
+  const holds = useCallback((key: keyof P) => key in pending.current, []);
+
   useEffect(() => {
     const save = async () => {
       await flush();
@@ -144,5 +144,5 @@ export function useAutosave<P extends object>(save: (patch: P) => Promise<boolea
     };
   }, [flush]);
 
-  return { status, change, discard, flush };
+  return { status, change, discard, holds, flush };
 }

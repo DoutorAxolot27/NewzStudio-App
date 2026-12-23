@@ -447,7 +447,7 @@ fn thumbnail_processing_and_publication_are_followed() {
     assert_eq!(upload.state, "enviado");
     assert!(upload.error.contains("thumbnail não"), "{}", upload.error);
     desk.fake.world().refuse_thumb = None;
-    desk.studio.retry_thumb(id).unwrap();
+    desk.studio.retry(id).unwrap();
     let upload = desk.wait(id, |u| u.thumb == "ok");
     assert_eq!(upload.error, "");
     assert_eq!(
@@ -518,14 +518,14 @@ fn login_connects_and_disconnecting_revokes() {
 
     desk.fake.world().deny_login = true;
     assert!(studio
-        .connect(Some(1))
+        .connect(Some(1), false)
         .unwrap_err()
         .to_string()
         .contains("não foi autorizado"));
     desk.fake.world().deny_login = false;
     desk.fake.world().scope = crate::google::SCOPES[0].into();
     assert!(studio
-        .connect(Some(1))
+        .connect(Some(1), false)
         .unwrap_err()
         .to_string()
         .contains("Faltou uma permissão"));
@@ -533,7 +533,7 @@ fn login_connects_and_disconnecting_revokes() {
     assert!(links().is_empty());
     assert_eq!(studio.vault.get("canal-UC1").unwrap(), None);
 
-    assert_eq!(studio.connect(Some(1)).unwrap(), Some(1));
+    assert_eq!(studio.connect(Some(1), false).unwrap(), Some(1));
     assert_eq!(
         (links()[0].title.as_str(), links()[0].status.as_str()),
         ("Canal de teste", "ok")
@@ -544,9 +544,9 @@ fn login_connects_and_disconnecting_revokes() {
     );
     // Entrar com outro canal não troca o que já estava ligado nem deixa autorização sobrando.
     desk.fake.world().youtube_id = "UC2";
-    assert!(studio.connect(Some(1)).is_err());
+    assert!(studio.connect(Some(1), false).is_err());
     assert_eq!(studio.vault.get("canal-UC2").unwrap(), None);
-    let second = studio.connect(None).unwrap().unwrap();
+    let second = studio.connect(None, false).unwrap().unwrap();
     assert_eq!(links().len(), 2);
 
     assert!(studio.disconnect(second).unwrap().revoked);
@@ -568,7 +568,7 @@ fn giving_up_ends_the_login() {
     let waiting = std::thread::spawn({
         let (studio, done) = (Arc::clone(&desk.studio), Arc::clone(&done));
         move || {
-            let result = studio.connect(Some(1));
+            let result = studio.connect(Some(1), false);
             done.store(true, Ordering::SeqCst);
             result
         }
@@ -612,4 +612,102 @@ fn changing_the_credential_or_the_data_ends_old_authorizations() {
     studio.sweep(&before);
     assert_eq!(studio.vault.get("canal-UC1").unwrap(), None);
     assert_eq!(status(), "expirada");
+}
+
+/// Um vídeo com estas playlists marcadas, já na fila.
+fn listed(desk: &Desk, lists: &[&str]) -> i64 {
+    desk.studio
+        .store
+        .with(|db| {
+            db.execute("UPDATE connections SET playlists = 1", [])?;
+            Ok(())
+        })
+        .unwrap();
+    desk.studio.sync_playlists(1).unwrap();
+    desk.send_as(
+        b"conteudo",
+        VideoPatch {
+            playlists: Some(lists.iter().map(|id| id.to_string()).collect()),
+            ..Default::default()
+        },
+    )
+}
+
+#[test]
+fn a_video_goes_into_its_playlists_once() {
+    let desk = Desk::new();
+    // A primeira tentativa é recusada; a segunda vale, mas a resposta se perde no caminho.
+    desk.fake.world().refuse_list = [(409, "aborted"), (0, "")].into();
+    let id = listed(&desk, &["PLa", "PLb"]);
+    desk.wait(id, |u| u.playlists == "ok");
+    let upload = desk.upload(id);
+    assert_eq!(
+        (upload.state.as_str(), upload.playlists_error.as_str()),
+        ("enviado", "")
+    );
+    let pair = |list: &str| (list.to_owned(), "video1".to_owned());
+    assert_eq!(desk.fake.world().listed, [pair("PLa"), pair("PLb")]);
+}
+
+#[test]
+fn a_playlist_that_is_gone_is_told_and_can_be_retried() {
+    let desk = Desk::new();
+    let id = listed(&desk, &["PLb", "PLa"]);
+    desk.wait(id, |u| u.playlists == "ok");
+    // Outra vez, agora sem a primeira.
+    desk.fake.world().playlists.remove(1);
+    desk.fake.world().listed.clear();
+    desk.studio
+        .store
+        .with(|db| uploads::set_playlists(db, id, "falhou", "x"))
+        .unwrap();
+    desk.studio.retry(id).unwrap();
+    let upload = desk.wait(id, |u| u.playlists == "falhou" && u.playlists_error != "x");
+    assert!(
+        upload
+            .playlists_error
+            .contains("“Curtos”: A playlist não existe mais."),
+        "{}",
+        upload.playlists_error
+    );
+    // As outras não são prejudicadas, e o envio continua valendo.
+    assert_eq!(desk.fake.world().listed.len(), 1);
+    assert_eq!(
+        (upload.state.as_str(), upload.error.as_str()),
+        ("enviado", "")
+    );
+}
+
+#[test]
+fn playlists_need_their_own_permission() {
+    let desk = Desk::new();
+    let link = |desk: &Desk| {
+        desk.studio
+            .store
+            .with(|db| accounts::list(db))
+            .unwrap()
+            .remove(0)
+    };
+    let known = |desk: &Desk| {
+        desk.studio
+            .store
+            .with(|db| crate::playlists::list(db))
+            .unwrap()
+            .into_iter()
+            .map(|list| list.title)
+            .collect::<Vec<_>>()
+    };
+    // A pessoa desmarcou a caixa na página do Google: o resto funciona igual.
+    desk.studio.connect(Some(1), true).unwrap().unwrap();
+    assert!(!link(&desk).playlists);
+    assert!(known(&desk).is_empty());
+
+    desk.fake.world().scope += &format!(" {}", crate::google::PLAYLISTS);
+    desk.studio.connect(Some(1), true).unwrap().unwrap();
+    assert!(link(&desk).playlists);
+    assert_eq!(known(&desk), ["Aulas", "Curtos"]);
+
+    desk.studio.disconnect(1).unwrap();
+    assert!(known(&desk).is_empty());
+    assert!(desk.studio.sync_playlists(1).is_err());
 }

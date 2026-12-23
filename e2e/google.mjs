@@ -1,11 +1,12 @@
 /**
- * Um Google de mentira neste computador: login, canal, envio em partes, thumbnail e situação dos vídeos.
+ * Um Google de mentira neste computador: login, canal, envio em partes, thumbnail, playlists e situação dos vídeos.
  * Confere o que o aplicativo manda e anota em `problems` tudo o que o Google de verdade recusaria.
  */
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 
-const SCOPES = "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly";
+const BASIC = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.readonly"];
+const MANAGE = "https://www.googleapis.com/auth/youtube.force-ssl";
 
 /** O arquivo que a pessoa baixa do Google Cloud. */
 export const credential = JSON.stringify({
@@ -19,7 +20,12 @@ export async function fakeGoogle() {
     youtubeId: "UC1", title: "Canal de teste", titles: {}, granted: new Set(), deny: false, offline: false,
     /** Bytes por segundo que aceita receber; 0 não limita. */
     rate: 0,
-    refuse: null, refuseThumb: null,
+    refuse: null, refuseThumb: null, refusePlaylist: null,
+    playlists: [{ id: "PLaulas", title: "Aulas" }, { id: "PLviagens", title: "Viagens" }],
+    /** Vídeos postos em playlists, na ordem em que chegaram. */
+    placed: [],
+    /** O que foi pedido no último login e o que cada autorização vale. */
+    asked: "", scopes: {},
     sessions: [], videos: [], thumbs: [], revoked: 0, dropped: 0, problems: [],
     /** Derruba o que estiver no ar, como um cabo puxado. */
     cut() {
@@ -97,6 +103,9 @@ export async function fakeGoogle() {
       check(get("code_challenge_method") === "S256" && get("access_type") === "offline", "login sem proteção");
       check(get("redirect_uri").startsWith("http://127.0.0.1:"), "o retorno do login não é deste computador");
       world.challenge = get("code_challenge");
+      world.asked = get("scope");
+      const extra = world.asked.split(" ").filter((scope) => !BASIC.includes(scope));
+      check(BASIC.every((scope) => world.asked.includes(scope)) && extra.every((scope) => scope === MANAGE), "permissão a mais");
       const result = world.deny ? "error=access_denied" : "code=codigo";
       return send(response, 302, undefined, { location: `${get("redirect_uri")}/?state=${get("state")}&${result}` });
     }
@@ -109,10 +118,11 @@ export async function fakeGoogle() {
         refresh = `renova-${world.youtubeId}`;
         world.granted.add(refresh);
         world.titles[world.youtubeId] = world.title;
+        world.scopes[refresh] = world.asked;
       }
       if (!world.granted.has(refresh)) return send(response, 400, { error: "invalid_grant" });
       const access = refresh.replace("renova", "acesso");
-      return send(response, 200, { access_token: access, expires_in: 3600, refresh_token: refresh, scope: SCOPES });
+      return send(response, 200, { access_token: access, expires_in: 3600, refresh_token: refresh, scope: world.scopes[refresh] });
     }
     if (url.pathname === "/revoke") {
       world.granted.delete(new URLSearchParams(body.toString()).get("token"));
@@ -123,13 +133,28 @@ export async function fakeGoogle() {
     const access = request.headers.authorization?.replace("Bearer ", "") ?? "";
     if (!world.granted.has(access.replace("acesso", "renova"))) return fail(response, [401, "authError"]);
     const youtubeId = access.replace("acesso-", "");
+    const manages = world.scopes[access.replace("acesso", "renova")].includes(MANAGE);
     const own = world.videos.filter((v) => v.snippet.channelId === youtubeId);
     switch (`${request.method} ${url.pathname.replace(/\d+$/, "")}`) {
       case "GET /youtube/v3/channels":
         return send(response, 200, {
           items: [{ id: youtubeId, snippet: { title: world.titles[youtubeId] }, contentDetails: { relatedPlaylists: { uploads: "UU1" } } }],
         });
+      case "GET /youtube/v3/playlists":
+        return send(response, 200, { items: world.playlists.map(({ id, title }) => ({ id, snippet: { title } })) });
+      case "POST /youtube/v3/playlistItems": {
+        check(manages, "mexeu em playlist sem permissão");
+        if (world.refusePlaylist) return fail(response, world.refusePlaylist);
+        const { playlistId, resourceId } = JSON.parse(body.toString()).snippet;
+        check(own.some((v) => v.id === resourceId.videoId), "playlist recebeu um vídeo que não existe");
+        world.placed.push([playlistId, resourceId.videoId]);
+        return send(response, 200, {});
+      }
       case "GET /youtube/v3/playlistItems":
+        if (get("videoId")) {
+          const there = world.placed.filter(([list, video]) => list === get("playlistId") && video === get("videoId"));
+          return send(response, 200, { items: there.map(() => ({ id: "item" })) });
+        }
         return send(response, 200, {
           items: own.map((v) => ({
             snippet: { title: v.snippet.title, publishedAt: v.snippet.publishedAt, resourceId: { videoId: v.id } },

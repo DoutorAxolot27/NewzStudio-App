@@ -1,9 +1,10 @@
 //! O vídeo e a thumbnail no computador. O aplicativo só lê: nunca copia, move ou altera.
 
 use crate::error::{AppError, Result};
+use crate::presets;
 use crate::uploads;
 use crate::validate::TITLE_MAX;
-use crate::videos::{self, Video, VideoInput};
+use crate::videos::{self, Video, VideoInput, VideoPatch};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 use std::fs::{File, OpenOptions};
@@ -47,6 +48,40 @@ impl Kind {
 pub struct FileInfo {
     pub name: String,
     pub size: i64,
+    /// `None` até a tela conseguir medir, e sempre em uma thumbnail.
+    pub shape: Option<Shape>,
+}
+
+/// Medidas do vídeo. Quem mede é a tela, que sabe abrir o arquivo.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Shape {
+    pub width: i64,
+    pub height: i64,
+    pub seconds: f64,
+    /// O YouTube trata como Short.
+    pub short: bool,
+}
+
+impl Shape {
+    /// Um Short é um vídeo em pé ou quadrado de até 3 minutos.
+    pub fn new(width: i64, height: i64, seconds: f64) -> Option<Self> {
+        let real = width > 0 && height > 0 && seconds.is_finite() && seconds > 0.0;
+        real.then_some(Self {
+            width,
+            height,
+            seconds,
+            short: height >= width && seconds <= 180.0,
+        })
+    }
+
+    pub fn from_row(row: &Row) -> rusqlite::Result<Option<Self>> {
+        let size: (Option<i64>, Option<i64>) = (row.get("width")?, row.get("height")?);
+        let seconds: Option<f64> = row.get("seconds")?;
+        Ok(match (size, seconds) {
+            ((Some(width), Some(height)), Some(seconds)) => Self::new(width, height, seconds),
+            _ => None,
+        })
+    }
 }
 
 impl FileInfo {
@@ -57,6 +92,7 @@ impl FileInfo {
         Ok(Some(Self {
             name: file_name(&path),
             size: row.get(size)?,
+            shape: None,
         }))
     }
 }
@@ -202,7 +238,8 @@ fn put(db: &Connection, video_id: i64, kind: Kind, file: &FileRef) -> Result<()>
     db.execute(
         "INSERT INTO files (video_id, kind, path, size, modified) VALUES (?1, ?2, ?3, ?4, ?5)
          ON CONFLICT (video_id, kind)
-         DO UPDATE SET path = excluded.path, size = excluded.size, modified = excluded.modified",
+         DO UPDATE SET path = excluded.path, size = excluded.size, modified = excluded.modified,
+                       width = NULL, height = NULL, seconds = NULL",
         params![
             video_id,
             kind.key(),
@@ -237,8 +274,43 @@ pub fn detach(db: &mut Connection, video_id: i64, kind: Kind) -> Result<Video> {
     Ok(video)
 }
 
+/// Guarda as medidas. Na primeira vez, elas também dizem se é um Short ou um vídeo longo; depois,
+/// vale o que a pessoa escolher.
+pub fn measure(
+    db: &mut Connection,
+    video_id: i64,
+    width: i64,
+    height: i64,
+    seconds: f64,
+) -> Result<Video> {
+    let shape = Shape::new(width, height, seconds)
+        .ok_or_else(|| AppError::invalid("Não deu para medir este vídeo."))?;
+    let tx = db.transaction()?;
+    let mut video = videos::get(&tx, video_id)?;
+    let first = video.file.as_ref().is_some_and(|file| file.shape.is_none());
+    tx.execute(
+        "UPDATE files SET width = ?2, height = ?3, seconds = ?4 WHERE video_id = ?1 AND kind = 'video'",
+        params![video_id, width, height, seconds],
+    )?;
+    let format = if shape.short { "short" } else { "video" };
+    if first
+        && video.format != "live"
+        && video.format != format
+        && uploads::require_unlocked(&tx, video_id).is_ok()
+    {
+        let patch = VideoPatch {
+            format: Some(format.into()),
+            ..VideoPatch::default()
+        };
+        videos::update_in(&tx, video_id, patch)?;
+    }
+    video = videos::get(&tx, video_id)?;
+    tx.commit()?;
+    Ok(video)
+}
+
 /// Título provisório: o nome do arquivo sem a extensão.
-fn title_from(path: &str) -> String {
+fn title_from(path: &str, room: usize) -> String {
     let stem = Path::new(path)
         .file_stem()
         .map(|s| s.to_string_lossy().replace('_', " "))
@@ -249,7 +321,7 @@ fn title_from(path: &str) -> String {
         .join(" ")
         .chars()
         .filter(|c| !c.is_control())
-        .take(TITLE_MAX)
+        .take(room)
         .collect();
     match clean.trim() {
         "" => "Vídeo sem título".into(),
@@ -263,21 +335,25 @@ pub fn create_videos(
     channel_id: i64,
     files: &[FileRef],
 ) -> Result<Vec<Video>> {
-    // A categoria costuma se repetir no canal. O público infantil, não: isso sempre é perguntado.
+    // Sem um padrão do canal, ao menos a categoria costuma se repetir. O público infantil, não:
+    // isso só vem respondido se a pessoa deixou assim no padrão.
     let category: Option<String> = db
         .query_row(
             "SELECT d.category FROM drafts d JOIN videos v ON v.id = d.video_id
-             WHERE v.channel_id = ?1 ORDER BY v.id DESC LIMIT 1",
+             WHERE v.channel_id = ?1 AND NOT EXISTS (SELECT 1 FROM presets WHERE channel_id = ?1)
+             ORDER BY v.id DESC LIMIT 1",
             [channel_id],
             |row| row.get(0),
         )
         .optional()?;
+    // O padrão do canal ainda acrescenta o começo e o fim do título.
+    let room = presets::find(db, channel_id, "video")?.map_or(TITLE_MAX, |preset| preset.room());
     let mut created = Vec::new();
     for file in files {
         let video = videos::create(
             db,
             VideoInput {
-                title: title_from(&file.path),
+                title: title_from(&file.path, room),
                 channel_id,
                 project_id: None,
                 stage: "pronto".into(),
@@ -399,12 +475,69 @@ pub mod tests {
         assert_eq!(detach(&mut db, id, Kind::Video).unwrap().file, None);
         assert!(path_of(&db, id, Kind::Video).is_err());
         assert!(dir.0.join("Meu_vídeo  novo.mp4").exists());
-        assert_eq!(title_from("C:\\x\\___.mp4"), "Vídeo sem título");
+        assert_eq!(title_from("C:\\x\\___.mp4", 100), "Vídeo sem título");
+        let long = format!("{}.mp4", "é".repeat(150));
+        assert_eq!(title_from(&long, 100).chars().count(), 100);
+    }
+
+    #[test]
+    fn the_channel_pattern_fills_new_videos() {
+        let dir = TempDir::new();
+        let mut db = memory();
+        let pattern = presets::tests::aulas();
+        presets::save(&db, 1, "video", pattern).unwrap();
+        let path = sample(&dir, &format!("{}.mp4", "é".repeat(150)), b"1");
+        let file = inspect(&path, Kind::Video).unwrap();
+        let video = create_videos(&mut db, 1, &[file]).unwrap().remove(0);
+        // O nome do arquivo cede lugar para o começo e o fim.
+        assert_eq!(video.title.chars().count(), 100);
+        assert!(video.title.starts_with("AULA | é") && video.title.ends_with("é #estudo"));
+        assert_eq!(video.category, "27");
+    }
+
+    #[test]
+    fn measuring_says_if_it_is_a_short_only_once() {
+        let dir = TempDir::new();
+        let mut db = memory();
+        let file = inspect(&sample(&dir, "a.mp4", b"1"), Kind::Video).unwrap();
+        let id = create_videos(&mut db, 1, std::slice::from_ref(&file)).unwrap()[0].id;
+        let video = measure(&mut db, id, 1080, 1920, 45.5).unwrap();
+        assert_eq!(video.format, "short");
+        let shape = video.file.unwrap().shape.unwrap();
         assert_eq!(
-            title_from(&format!("{}.mp4", "é".repeat(150)))
-                .chars()
-                .count(),
-            100
+            (shape.width, shape.seconds, shape.short),
+            (1080, 45.5, true)
         );
+
+        // A escolha da pessoa não é desfeita quando a prévia abre de novo.
+        let choice = VideoPatch {
+            format: Some("video".into()),
+            ..Default::default()
+        };
+        videos::update(&mut db, id, choice).unwrap();
+        assert_eq!(
+            measure(&mut db, id, 1080, 1920, 45.5).unwrap().format,
+            "video"
+        );
+        // Outro arquivo é medido de novo.
+        let video = attach(&mut db, id, Kind::Video, &file).unwrap();
+        assert_eq!(video.file.unwrap().shape, None);
+        assert_eq!(
+            measure(&mut db, id, 1080, 1080, 180.0).unwrap().format,
+            "short"
+        );
+
+        for (width, height, seconds, short) in [
+            (1080, 1920, 180.5, false),
+            (1920, 1080, 30.0, false),
+            (1080, 1080, 1.0, true),
+        ] {
+            assert_eq!(Shape::new(width, height, seconds).unwrap().short, short);
+        }
+        for (width, height, seconds) in [(0, 0, 9.0), (1, 1, f64::INFINITY), (1, 1, f64::NAN)] {
+            assert!(measure(&mut db, id, width, height, seconds).is_err());
+        }
+        detach(&mut db, id, Kind::Video).unwrap();
+        assert_eq!(measure(&mut db, id, 1, 1, 1.0).unwrap().file, None);
     }
 }

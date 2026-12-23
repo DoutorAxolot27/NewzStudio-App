@@ -1,15 +1,15 @@
-import { Trash2, X } from "lucide-react";
-import { useEffect, useState } from "react";
-import { deleteVideo, moveVideo, updateVideo } from "../lib/actions";
+import { SlidersHorizontal, Trash2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { deleteVideo, moveVideo, switchVideo, updateVideo } from "../lib/actions";
 import { useAutosave, type SaveStatus } from "../lib/hooks";
-import { isOpen, isThere, uploadOf } from "../lib/publish";
+import { formatClash, formatDuration, isOpen, isThere, presetFormat, uploadOf } from "../lib/publish";
 import { FORMATS, STAGES } from "../lib/stages";
-import { openVideo, toast, useStore } from "../lib/store";
+import { editPreset, openVideo, useStore } from "../lib/store";
 import { TITLE_MAX, countWords, parseTags, plural, speakingTime, tagsError } from "../lib/text";
 import type { Video, VideoPatch } from "../lib/types";
 import { PublishForm } from "./PublishForm";
 import { TaskList } from "./TaskList";
-import { Badge, Confirm, Field, IconButton, Modal, Segmented, channelStyle, useClose } from "./ui";
+import { Badge, Button, Field, IconButton, Modal, Segmented, channelStyle, useClose } from "./ui";
 
 type Tab = "publicar" | "texto" | "tarefas";
 
@@ -43,7 +43,6 @@ function Editor({ video }: { video: Video }) {
 
   // Uma ideia ainda não tem o que publicar.
   const [tab, setTab] = useState<Tab>(video.stage === "ideia" ? "texto" : "publicar");
-  const [confirming, setConfirming] = useState(false);
   // O texto digitado manda na tela; o banco recebe cópias pelo salvamento automático.
   const [text, setText] = useState({
     title: video.title,
@@ -53,6 +52,22 @@ function Editor({ video }: { video: Video }) {
     tags: video.tags.join(", "),
   });
   const autosave = useAutosave<VideoPatch>((patch) => updateVideo(video.id, patch));
+
+  // O padrão do canal pode mudar textos por aqui. O que está sendo digitado tem preferência.
+  const refilled = useStore((s) => s.refilled);
+  const applied = useRef(refilled);
+  useEffect(() => {
+    if (applied.current === refilled) return;
+    applied.current = refilled;
+    const changed = refilled.get(video.id);
+    if (!changed) return;
+    const next: Partial<typeof text> = {};
+    for (const key of ["title", "idea", "script", "description"] as const) {
+      if (changed[key] !== undefined && !autosave.holds(key)) next[key] = changed[key];
+    }
+    if (changed.tags && !autosave.holds("tags")) next.tags = changed.tags.join(", ");
+    setText((t) => ({ ...t, ...next }));
+  }, [refilled, video.id, autosave.holds]);
 
   const edit = (key: "idea" | "script" | "description", value: string) => {
     setText((t) => ({ ...t, [key]: value }));
@@ -73,12 +88,9 @@ function Editor({ video }: { video: Video }) {
     else autosave.change({ tags });
   };
 
-  const remove = async () => {
-    await autosave.flush();
-    if (await deleteVideo(video.id)) toast("Vídeo excluído.");
-  };
-
   const words = countWords(text.script);
+  const clash = locked ? null : formatClash(video.format, video.file);
+  const seconds = video.file?.shape?.seconds;
   const tasks = openTasks ? `Tarefas (${openTasks})` : "Tarefas";
 
   return (
@@ -90,39 +102,61 @@ function Editor({ video }: { video: Video }) {
           aria-label="Canal"
           value={video.channelId}
           disabled={locked}
-          onChange={(e) => void updateVideo(video.id, { channelId: Number(e.target.value) })}
+          onChange={(e) => void switchVideo(video.id, { channelId: Number(e.target.value) })}
         >
           {channels.map((c) => (
             <option key={c.id} value={c.id}>{c.name}</option>
           ))}
         </select>
         <SaveNote status={autosave.status} />
-        <IconButton label="Excluir vídeo" onClick={() => setConfirming(true)}>
-          <Trash2 size={17} />
-        </IconButton>
+        <Button
+          className="danger-text"
+          title="Vai para a lixeira. O arquivo e o que está no YouTube não mudam."
+          onClick={() => void deleteVideo(video.id)}
+        >
+          <Trash2 size={15} /> Excluir
+        </Button>
         <IconButton label="Fechar" onClick={close}>
           <X size={18} />
         </IconButton>
       </header>
 
       <div className="editor-title">
-        <textarea
-          rows={1}
-          value={text.title}
-          maxLength={TITLE_MAX}
-          aria-label="Título"
-          readOnly={locked}
-          onChange={(e) => editTitle(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") e.preventDefault();
-          }}
-          onBlur={() => {
-            if (!text.title.trim()) setText((t) => ({ ...t, title: video.title }));
-          }}
-        />
-        {text.title.length > TITLE_MAX - 20 && (
-          <small className="muted">{text.title.length} de {TITLE_MAX}</small>
-        )}
+        <Field
+          label="Título"
+          hint={locked ? "Depois do envio, mude pelo YouTube Studio." : `${text.title.length} de ${TITLE_MAX}`}
+        >
+          <textarea
+            rows={1}
+            value={text.title}
+            maxLength={TITLE_MAX}
+            readOnly={locked}
+            onChange={(e) => editTitle(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.preventDefault();
+            }}
+            onBlur={() => {
+              if (!text.title.trim()) setText((t) => ({ ...t, title: video.title }));
+            }}
+          />
+        </Field>
+        <div className="editor-kind">
+          <Segmented
+            label="Tipo de vídeo"
+            value={video.format}
+            disabled={locked}
+            // Lives só interessam a quem planeja: o envio é sempre de um arquivo.
+            options={planning || video.format === "live" ? FORMATS : FORMATS.filter((f) => f.id !== "live")}
+            onChange={(format) => void switchVideo(video.id, { format })}
+          />
+          {seconds !== undefined && <span className="muted">{formatDuration(seconds)}</span>}
+          {!locked && (
+            <Button onClick={() => editPreset({ channelId: video.channelId, format: presetFormat(video.format) })}>
+              <SlidersHorizontal size={15} /> Padrão do canal
+            </Button>
+          )}
+        </div>
+        {clash && <p className="clash small">{clash}</p>}
       </div>
 
       {planning && (
@@ -158,15 +192,6 @@ function Editor({ video }: { video: Video }) {
                 ))}
               </select>
             </Field>
-            <div className="field">
-              <span className="field-label">Formato</span>
-              <Segmented
-                label="Formato"
-                value={video.format}
-                options={FORMATS}
-                onChange={(format) => void updateVideo(video.id, { format })}
-              />
-            </div>
           </div>
         </>
       )}
@@ -230,18 +255,6 @@ function Editor({ video }: { video: Video }) {
         <div className="editor-pane">
           <TaskList videoId={video.id} />
         </div>
-      )}
-
-      {confirming && (
-        <Confirm
-          title="Excluir este vídeo?"
-          action="Excluir vídeo"
-          onConfirm={() => void remove()}
-          onClose={() => setConfirming(false)}
-        >
-          O texto e as tarefas de “{video.title}” serão apagados daqui, sem volta. O arquivo no computador e o que já está
-          no YouTube não mudam.
-        </Confirm>
       )}
     </div>
   );

@@ -3,6 +3,7 @@
 use crate::error::{AppError, Result};
 use crate::files::{self, FileRef, Kind};
 use crate::google::{Metadata, Remote};
+use crate::playlists::{self, Chosen};
 use crate::videos::{self, Video, VideoPatch};
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
 use rusqlite::{params, Connection, OptionalExtension, Row};
@@ -30,6 +31,9 @@ pub struct Request {
     pub format: String,
     pub file: FileRef,
     pub thumb: Option<FileRef>,
+    /// Os envios anteriores a esta opção não têm o campo.
+    #[serde(default)]
+    pub playlists: Vec<Chosen>,
 }
 
 impl Request {
@@ -74,6 +78,8 @@ pub struct Upload {
     pub remote_state: String,
     pub remote_privacy: String,
     pub thumb: String,
+    pub playlists: String,
+    pub playlists_error: String,
     pub error: String,
     pub created_at: String,
     pub finished_at: Option<String>,
@@ -94,6 +100,7 @@ pub struct Job {
     pub remote_state: String,
     pub remote_privacy: String,
     pub thumb: String,
+    pub playlists: String,
 }
 
 /// O que estava na tela quando a pessoa confirmou.
@@ -104,6 +111,8 @@ pub struct Seen {
     pub channel_id: i64,
     pub visibility: String,
     pub scheduled_at: Option<String>,
+    pub made_for_kids: Option<bool>,
+    pub playlists: Vec<String>,
     pub file: String,
 }
 
@@ -129,6 +138,8 @@ fn from_row(row: &Row) -> rusqlite::Result<Upload> {
         remote_state: row.get("remote_state")?,
         remote_privacy: row.get("remote_privacy")?,
         thumb: row.get("thumb")?,
+        playlists: row.get("playlists")?,
+        playlists_error: row.get("playlists_error")?,
         error: row.get("error")?,
         created_at: row.get("created_at")?,
         finished_at: row.get("finished_at")?,
@@ -149,11 +160,16 @@ fn job_from(row: &Row) -> rusqlite::Result<Job> {
         remote_state: row.get("remote_state")?,
         remote_privacy: row.get("remote_privacy")?,
         thumb: row.get("thumb")?,
+        playlists: row.get("playlists")?,
     })
 }
 
+/// Os dos vídeos em uso: na lixeira, o histórico espera junto com o vídeo.
 pub fn list(db: &Connection) -> Result<Vec<Upload>> {
-    let mut statement = db.prepare("SELECT * FROM uploads ORDER BY id")?;
+    let mut statement = db.prepare(
+        "SELECT u.* FROM uploads u JOIN videos v ON v.id = u.video_id
+         WHERE v.deleted_at IS NULL ORDER BY u.id",
+    )?;
     let rows = statement.query_map([], from_row)?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
@@ -258,21 +274,26 @@ fn build(
         && video.channel_id == seen.channel_id
         && video.visibility == seen.visibility
         && (video.visibility != "scheduled" || video.scheduled_at == seen.scheduled_at)
+        && video.made_for_kids == seen.made_for_kids
+        && video.playlists == seen.playlists
         && files::file_name(&file.path) == seen.file;
     if !same {
         return Err(AppError::Conflict(
             "O vídeo mudou depois da confirmação. Confira e envie de novo.".into(),
         ));
     }
-    let connection: Option<(String, String)> = db
+    let connection: Option<(String, String, bool)> = db
         .query_row(
-            "SELECT youtube_id, status FROM connections WHERE channel_id = ?1",
+            "SELECT youtube_id, status, playlists FROM connections WHERE channel_id = ?1",
             [video.channel_id],
-            |row| Ok((row.get(0)?, row.get(1)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
         .optional()?;
     let youtube_id = match connection {
-        Some((id, status)) if status == "ok" => id,
+        Some((_, status, false)) if status == "ok" && !video.playlists.is_empty() => {
+            return need("Para usar playlists, conecte o canal de novo e permita as playlists.");
+        }
+        Some((id, status, _)) if status == "ok" => id,
         Some(_) => return need("A autorização deste canal venceu. Conecte de novo em Canais."),
         None => return need("Conecte este canal ao YouTube antes de enviar."),
     };
@@ -297,6 +318,7 @@ fn build(
     } else {
         None
     };
+    let playlists = playlists::chosen(db, video.channel_id, &video.playlists)?;
     files::reopen(&file)?;
     let thumb = files::get(db, video.id, Kind::Thumb)?;
     if let Some(thumb) = &thumb {
@@ -317,6 +339,7 @@ fn build(
             format: video.format.clone(),
             file,
             thumb,
+            playlists,
         },
     ))
 }
@@ -338,19 +361,17 @@ pub fn create(
     )?;
     let json = serde_json::to_string(&request)
         .map_err(|_| AppError::invalid("Não foi possível preparar o envio."))?;
+    let later = |wanted: bool| if wanted { "pendente" } else { "" };
     tx.execute(
-        "INSERT INTO uploads (video_id, youtube_id, request_json, total, thumb)
-         VALUES (?1, ?2, ?3, ?4, ?5)",
+        "INSERT INTO uploads (video_id, youtube_id, request_json, total, thumb, playlists)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         params![
             video_id,
             youtube_id,
             json,
             request.file.size as i64,
-            if request.thumb.is_some() {
-                "pendente"
-            } else {
-                ""
-            }
+            later(request.thumb.is_some()),
+            later(!request.playlists.is_empty()),
         ],
     )?;
     let upload = get(&tx, tx.last_insert_rowid())?;
@@ -458,7 +479,7 @@ pub fn record(db: &mut Connection, id: i64, remote: &Remote) -> Result<()> {
          WHERE id = ?1",
         params![id, remote.id, state, remote.privacy, reason],
     )?;
-    let stage = videos::get(&tx, known.video_id)?.stage;
+    let stage = videos::get_any(&tx, known.video_id)?.stage;
     let first = known.state != "enviado";
     let next = match (state, remote.privacy.as_str()) {
         ("recusado" | "removido", _) => None,
@@ -485,6 +506,14 @@ pub fn set_thumb(db: &Connection, id: i64, thumb: &str, error: &str) -> Result<(
     db.execute(
         "UPDATE uploads SET thumb = ?2, error = ?3 WHERE id = ?1",
         params![id, thumb, error],
+    )?;
+    Ok(())
+}
+
+pub fn set_playlists(db: &Connection, id: i64, playlists: &str, error: &str) -> Result<()> {
+    db.execute(
+        "UPDATE uploads SET playlists = ?2, playlists_error = ?3 WHERE id = ?1",
+        params![id, playlists, error],
     )?;
     Ok(())
 }
@@ -581,6 +610,8 @@ pub mod tests {
             channel_id: video.channel_id,
             visibility: video.visibility.clone(),
             scheduled_at: video.scheduled_at.clone(),
+            made_for_kids: video.made_for_kids,
+            playlists: video.playlists.clone(),
             file: video.file.as_ref().unwrap().name.clone(),
         }
     }
@@ -616,7 +647,9 @@ pub mod tests {
 
         db.execute("UPDATE drafts SET made_for_kids = NULL", [])
             .unwrap();
-        assert!(message(create(&mut db, id, &seen(&video), now)).contains("crianças"));
+        let mut unanswered = seen(&video);
+        unanswered.made_for_kids = None;
+        assert!(message(create(&mut db, id, &unanswered, now)).contains("crianças"));
         db.execute(
             "UPDATE drafts SET made_for_kids = 0, description = 'a <b>'",
             [],
@@ -630,6 +663,21 @@ pub mod tests {
         let mut stale = seen(&video);
         stale.visibility = "public".into();
         assert!(message(create(&mut db, id, &stale, now)).contains("mudou"));
+        let mut stale = seen(&video);
+        stale.made_for_kids = Some(true);
+        assert!(message(create(&mut db, id, &stale, now)).contains("mudou"));
+
+        // Playlists: com permissão e ainda no canal.
+        let mut listed = seen(&video);
+        listed.playlists = vec!["PL1".into()];
+        db.execute("UPDATE drafts SET playlists_json = '[\"PL1\"]'", [])
+            .unwrap();
+        assert!(message(create(&mut db, id, &listed, now)).contains("permita as playlists"));
+        db.execute("UPDATE connections SET playlists = 1", [])
+            .unwrap();
+        assert!(message(create(&mut db, id, &listed, now)).contains("não está mais neste canal"));
+        db.execute("UPDATE drafts SET playlists_json = '[]'", [])
+            .unwrap();
 
         std::fs::write(dir.0.join("aula.mp4"), b"outro conteudo").unwrap();
         assert!(message(create(&mut db, id, &seen(&video), now)).contains("mudou depois"));
@@ -752,6 +800,45 @@ pub mod tests {
         let upload = get(&db, id).unwrap();
         assert_eq!(upload.remote_state, "recusado");
         assert!(upload.error.contains("já existe"));
+    }
+
+    #[test]
+    fn requests_from_before_playlists_still_open() {
+        let dir = TempDir::new();
+        let mut db = memory();
+        connect(&db, 1, "UC1");
+        let video = ready(&mut db, &dir, b"x");
+        let id = create(&mut db, video.id, &seen(&video), Utc::now())
+            .unwrap()
+            .id;
+        db.execute(
+            "UPDATE uploads SET request_json = json_remove(request_json, '$.playlists')",
+            [],
+        )
+        .unwrap();
+        assert!(job(&db, id).unwrap().request.playlists.is_empty());
+        assert_eq!(list(&db).unwrap().len(), 1);
+    }
+
+    /// O YouTube não sabe da lixeira: o vídeo continua lá e pode virar público enquanto isso.
+    #[test]
+    fn a_sent_video_in_the_trash_keeps_its_history() {
+        let dir = TempDir::new();
+        let mut db = memory();
+        connect(&db, 1, "UC1");
+        let video = ready(&mut db, &dir, b"x");
+        let id = create(&mut db, video.id, &seen(&video), Utc::now())
+            .unwrap()
+            .id;
+        record(&mut db, id, &remote("uploaded", "private")).unwrap();
+        videos::delete(&db, video.id).unwrap();
+        assert!(list(&db).unwrap().is_empty());
+        record(&mut db, id, &remote("processed", "public")).unwrap();
+        videos::restore(&db, video.id).unwrap();
+        assert_eq!(videos::get(&db, video.id).unwrap().stage, "publicado");
+        assert_eq!(list(&db).unwrap()[0].remote_id.as_deref(), Some("abc123"));
+        // Continua valendo como enviado: não dá para mandar outra vez.
+        assert!(create(&mut db, video.id, &seen(&video), Utc::now()).is_err());
     }
 
     #[test]

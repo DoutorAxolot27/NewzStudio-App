@@ -1,25 +1,29 @@
 # Política de privacidade do NewzStudio
 
-Vale para a versão 0.2, de 22/12/2026.
+Vale para a versão 0.2.1, de 23/12/2026.
 
 O NewzStudio é um programa que roda no seu computador. Ele não tem servidor, conta própria, anúncios nem rastreamento. Quem o criou não recebe nenhum dado seu.
 
 ## O que fica no seu computador
 
 - Os textos, datas, tarefas e canais que você cadastra, e onde está cada arquivo de vídeo.
-- O nome, a foto e o identificador de cada canal que você conecta, e a situação dos vídeos que você enviou por aqui.
+- O nome, a foto e o identificador de cada canal que você conecta, as playlists dele, se você permitir, e a situação dos vídeos que você enviou por aqui.
+- Os vídeos que você excluir, por 30 dias, na lixeira. Dá para esvaziar antes.
 - A credencial e as autorizações do Google, guardadas no cofre de senhas do Windows. Elas não entram nas cópias de segurança nem na exportação.
 
 ## O que é enviado, e para quem
 
 O aplicativo usa os **Serviços de API do YouTube**. Ele só conversa com o Google e o YouTube, e só depois que você conecta um canal. Ao confirmar um envio, ele manda o vídeo, a thumbnail e os textos que você preencheu.
 
-São pedidas duas permissões:
+São pedidas duas permissões, e uma terceira só se você quiser usar playlists:
 
 | Permissão | Para quê |
 |---|---|
 | Enviar vídeos (`youtube.upload`) | Mandar o vídeo e a thumbnail que você confirmou |
 | Ver a conta do YouTube (`youtube.readonly`) | Mostrar o nome do canal, conferir se é o certo e acompanhar o processamento do vídeo |
+| Gerenciar a conta do YouTube (`youtube.force-ssl`), opcional | Ler o nome das suas playlists e colocar nelas os vídeos que você enviar |
+
+A terceira é ampla porque o Google não oferece uma só para playlists. O aplicativo não a usa para mais nada: não muda nem apaga vídeos, comentários ou playlists.
 
 O aplicativo não lê comentários, inscritos nem estatísticas, e não divide nada com terceiros.
 

@@ -211,15 +211,23 @@ pub fn check(channel: &Channel) -> Result<()> {
 /// Um canal com vídeos não pode ser excluído, para nenhum vídeo sumir junto.
 pub fn require_empty(db: &Connection, id: i64) -> Result<()> {
     require_channel(db, id)?;
-    let videos: i64 = db.query_row(
-        "SELECT count(*) FROM videos WHERE channel_id = ?1",
+    let (videos, trashed): (i64, i64) = db.query_row(
+        "SELECT count(*) FILTER (WHERE deleted_at IS NULL), count(deleted_at)
+         FROM videos WHERE channel_id = ?1",
         [id],
-        |row| row.get(0),
+        |row| Ok((row.get(0)?, row.get(1)?)),
     )?;
+    let count = |count: i64| format!("{count} {}", if count == 1 { "vídeo" } else { "vídeos" });
     if videos > 0 {
-        let noun = if videos == 1 { "vídeo" } else { "vídeos" };
         return Err(AppError::Conflict(format!(
-            "Este canal tem {videos} {noun}. Mova ou exclua antes de remover o canal."
+            "Este canal tem {}. Mova ou exclua antes de remover o canal.",
+            count(videos)
+        )));
+    }
+    if trashed > 0 {
+        return Err(AppError::Conflict(format!(
+            "Este canal tem {} na lixeira. Esvazie a lixeira antes de remover o canal.",
+            count(trashed)
         )));
     }
     Ok(())

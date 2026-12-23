@@ -3,6 +3,7 @@
 
 use crate::error::{AppError, Result};
 use crate::google::{Client, Identity, Pending};
+use crate::playlists::{self, Playlist};
 use crate::sender::{Event, Studio};
 use crate::uploads;
 use rusqlite::{params, Connection, OptionalExtension};
@@ -31,6 +32,8 @@ pub struct Link {
     pub title: String,
     pub avatar: String,
     pub status: String,
+    /// A pessoa também deixou mexer em playlists.
+    pub playlists: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -58,6 +61,7 @@ pub fn list(db: &Connection) -> Result<Vec<Link>> {
             title: row.get("title")?,
             avatar: row.get("avatar")?,
             status: row.get("status")?,
+            playlists: row.get("playlists")?,
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -100,7 +104,13 @@ fn code_from(title: &str) -> String {
 }
 
 /// Liga o canal do YouTube a `channel_id` ou, sem ele, cria o canal aqui. Devolve o canal.
-fn save(db: &mut Connection, channel_id: Option<i64>, who: &Identity, avatar: &str) -> Result<i64> {
+fn save(
+    db: &mut Connection,
+    channel_id: Option<i64>,
+    who: &Identity,
+    avatar: &str,
+    playlists: bool,
+) -> Result<i64> {
     let tx = db.transaction()?;
     let owner: Option<(i64, String)> = tx
         .query_row(
@@ -157,10 +167,11 @@ fn save(db: &mut Connection, channel_id: Option<i64>, who: &Identity, avatar: &s
         }
     };
     tx.execute(
-        "INSERT INTO connections (channel_id, youtube_id, title, avatar) VALUES (?1, ?2, ?3, ?4)
+        "INSERT INTO connections (channel_id, youtube_id, title, avatar, playlists)
+         VALUES (?1, ?2, ?3, ?4, ?5)
          ON CONFLICT (channel_id, platform) DO UPDATE SET title = excluded.title, avatar = excluded.avatar,
-             status = 'ok', checked_at = excluded.checked_at",
-        params![id, who.youtube_id, who.title, avatar],
+             playlists = excluded.playlists, status = 'ok', checked_at = excluded.checked_at",
+        params![id, who.youtube_id, who.title, avatar, playlists],
     )?;
     tx.commit()?;
     Ok(id)
@@ -219,12 +230,14 @@ impl Studio {
     // Login --------------------------------------------------------------------
 
     /// Faz o login no navegador. Devolve o canal conectado, ou `None` se a pessoa desistiu.
-    pub fn connect(&self, channel_id: Option<i64>) -> Result<Option<i64>> {
+    /// Com `playlists`, pede também a permissão de mexer nelas, que a pessoa ainda pode recusar.
+    pub fn connect(&self, channel_id: Option<i64>, playlists: bool) -> Result<Option<i64>> {
         let client = self.client()?;
         // Um login novo encerra o anterior, que pode ter ficado esquecido em outra aba.
         let turn = self.login.fetch_add(1, Ordering::SeqCst) + 1;
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
-        let pending = self.google.begin(&client, listener.local_addr()?.port())?;
+        let port = listener.local_addr()?.port();
+        let pending = self.google.begin(&client, port, playlists)?;
         self.browse(&pending.url)?;
         let waiting = || self.login.load(Ordering::SeqCst) == turn;
         let Some(code) = wait_for_code(&listener, &pending, waiting)? else {
@@ -232,18 +245,25 @@ impl Studio {
         };
         drop(listener);
 
-        let (refresh, access) = self.google.finish(&client, &pending, &code)?;
-        let who = self.google.identity(&access)?;
+        let grant = self.google.finish(&client, &pending, &code)?;
+        let who = self.google.identity(&grant.access)?;
         let avatar = self.google.picture(&who.avatar).unwrap_or_default();
         if !waiting() {
             return Ok(None);
         }
         let key = token_key(&who.youtube_id);
         let before = self.vault.get(&key)?;
-        self.vault.set(&key, &refresh)?;
-        match self.store.with(|db| save(db, channel_id, &who, &avatar)) {
+        self.vault.set(&key, &grant.refresh)?;
+        let saved = self
+            .store
+            .with(|db| save(db, channel_id, &who, &avatar, grant.playlists));
+        match saved {
             Ok(id) => {
                 self.google.forget(&who.youtube_id);
+                if grant.playlists {
+                    // Se não der agora, a tela tem um botão para buscar de novo.
+                    let _ = self.sync_playlists(id);
+                }
                 Ok(Some(id))
             }
             Err(error) => {
@@ -254,6 +274,23 @@ impl Studio {
                 Err(error)
             }
         }
+    }
+
+    /// Pergunta ao YouTube quais são as playlists do canal. Devolve as de todos os canais.
+    pub fn sync_playlists(&self, channel_id: i64) -> Result<Vec<Playlist>> {
+        let youtube_id = self
+            .store
+            .with(|db| list(db))?
+            .into_iter()
+            .find(|link| link.channel_id == channel_id)
+            .ok_or_else(|| AppError::invalid("Conecte este canal ao YouTube antes."))?
+            .youtube_id;
+        let access = self.access(&youtube_id)?;
+        let found = self.google.playlists(&access)?;
+        self.store.with(|db| {
+            playlists::replace(db, channel_id, &found)?;
+            playlists::list(db)
+        })
     }
 
     pub fn stop_connecting(&self) {
@@ -300,6 +337,7 @@ impl Studio {
                 "DELETE FROM connections WHERE channel_id = ?1",
                 [channel_id],
             )?;
+            playlists::forget(db, channel_id)?;
             Ok(Some(link.youtube_id))
         })?;
         let Some(youtube_id) = found else {
@@ -480,7 +518,7 @@ mod tests {
     fn a_first_login_creates_the_channel() {
         let mut db = memory();
         db.execute("DELETE FROM channels", []).unwrap();
-        let first = save(&mut db, None, &who("UC1", "Ciência em Casa"), "").unwrap();
+        let first = save(&mut db, None, &who("UC1", "Ciência em Casa"), "", false).unwrap();
         let channel = channels::list_channels(&db).unwrap().remove(0);
         assert_eq!(
             (channel.id, channel.name.as_str(), channel.code.as_str()),
@@ -491,7 +529,7 @@ mod tests {
         db.execute("UPDATE connections SET status = 'expirada'", [])
             .unwrap();
         assert_eq!(
-            save(&mut db, None, &who("UC1", "Ciência em Casa"), "").unwrap(),
+            save(&mut db, None, &who("UC1", "Ciência em Casa"), "", false).unwrap(),
             first
         );
         assert_eq!(list(&db).unwrap()[0].status, "ok");
@@ -509,7 +547,7 @@ mod tests {
     #[test]
     fn a_check_updates_the_photo_only_when_there_is_a_new_one() {
         let mut db = memory();
-        save(&mut db, None, &who("UC1", "Antes"), "foto 1").unwrap();
+        save(&mut db, None, &who("UC1", "Antes"), "foto 1", false).unwrap();
         let check = |title: &str, avatar: Option<&str>| {
             confirm(&db, &who("UC1", title), avatar).unwrap();
             let link = list(&db).unwrap().remove(0);
@@ -525,16 +563,16 @@ mod tests {
     #[test]
     fn a_login_never_lands_on_the_wrong_channel() {
         let mut db = memory();
-        save(&mut db, Some(1), &who("UC1", "Um"), "").unwrap();
-        let wrong = save(&mut db, Some(1), &who("UC2", "Dois"), "")
+        save(&mut db, Some(1), &who("UC1", "Um"), "", false).unwrap();
+        let wrong = save(&mut db, Some(1), &who("UC2", "Dois"), "", false)
             .unwrap_err()
             .to_string();
         assert!(wrong.contains("Você escolheu “Dois”"), "{wrong}");
-        let taken = save(&mut db, Some(2), &who("UC1", "Um"), "")
+        let taken = save(&mut db, Some(2), &who("UC1", "Um"), "", false)
             .unwrap_err()
             .to_string();
         assert!(taken.contains("já está conectado"), "{taken}");
-        assert!(save(&mut db, Some(99), &who("UC3", "Três"), "").is_err());
+        assert!(save(&mut db, Some(99), &who("UC3", "Três"), "", false).is_err());
         assert_eq!(list(&db).unwrap().len(), 1);
     }
 }

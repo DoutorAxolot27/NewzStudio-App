@@ -8,6 +8,8 @@ mod error;
 mod fake;
 mod files;
 mod google;
+mod playlists;
+mod presets;
 mod projects;
 mod sender;
 mod settings;
@@ -200,34 +202,41 @@ pub fn run() {
             commands::video_update,
             commands::video_move,
             commands::video_delete,
+            commands::video_restore,
+            commands::trash_list,
+            commands::trash_empty,
             commands::task_create,
             commands::task_update,
             commands::task_delete,
             commands::template_create,
             commands::template_update,
             commands::template_delete,
+            commands::preset_save,
             commands::settings_update,
             commands::copy_list,
             commands::copy_daily,
             commands::copy_restore,
+            commands::copy_delete,
             commands::data_export,
             commands::data_import,
             commands::data_folder,
             commands::file_videos,
             commands::file_attach,
             commands::file_detach,
+            commands::file_measure,
             commands::file_preview,
             commands::google_credential,
             commands::google_credential_remove,
             commands::channel_connect,
             commands::channel_connect_stop,
+            commands::channel_playlists,
             commands::channel_disconnect,
             commands::upload_create,
             commands::upload_pause,
             commands::upload_resume,
             commands::upload_cancel,
             commands::upload_forget,
-            commands::upload_retry_thumb,
+            commands::upload_retry,
             commands::upload_open,
             commands::site_open,
         ])

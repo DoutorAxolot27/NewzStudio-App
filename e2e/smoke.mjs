@@ -348,24 +348,27 @@ await step("avisa quando outro programa trava o banco e se recupera", async () =
   await closeDrawer();
 });
 
-await step("exclui vídeo só depois de confirmar", async () => {
+await step("exclui o vídeo para a lixeira e desfaz com um clique", async () => {
   await go("Ideias");
   await page.locator(".idea", { hasText: "Primeira ideia" }).click();
-  await button("Excluir vídeo").click();
-  await page.locator(".confirm").getByRole("button", { name: "Cancelar" }).click();
-  await page.locator(".confirm").waitFor({ state: "detached" });
-  assert.equal(one("SELECT count(*) n FROM videos WHERE title = 'Primeira ideia'").n, 1);
-  await button("Excluir vídeo").click();
-  await page.locator(".confirm").getByRole("button", { name: "Excluir vídeo" }).click();
-  await eventually(() => assert.equal(one("SELECT count(*) n FROM videos WHERE title = 'Primeira ideia'").n, 0));
+  const inUse = () => one("SELECT count(*) n FROM videos WHERE title = 'Primeira ideia' AND deleted_at IS NULL").n;
+  await button("Excluir").click();
+  await noDialogs();
+  await eventually(() => assert.equal(inUse(), 0));
+  await button("Desfazer").click();
+  await page.locator(".idea", { hasText: "Primeira ideia" }).click();
+  assert.equal(inUse(), 1);
+  await button("Excluir").click();
+  await eventually(() => assert.equal(inUse(), 0));
   await noDialogs();
 });
 
 await step("Esc fecha só a janela de cima e Ctrl+N abre outra", async () => {
   await page.locator(".idea").first().click();
-  await button("Excluir vídeo").click();
+  await button("Padrão do canal").click();
+  await page.locator(".preset").waitFor();
   await page.keyboard.press("Escape");
-  await page.locator(".confirm").waitFor({ state: "detached" });
+  await page.locator(".preset").waitFor({ state: "detached" });
   assert.equal(await page.locator(".editor").count(), 1);
   await page.keyboard.press("Escape");
   await page.locator(".editor").waitFor({ state: "detached" });

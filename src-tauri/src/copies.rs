@@ -74,7 +74,14 @@ pub fn list(dir: &Path) -> Vec<Copy> {
         .into_iter()
         .map(|(name, at, kind)| {
             let videos = open_file(&dir.join(FOLDER).join(&name))
-                .and_then(|db| db.query_row("SELECT count(*) FROM videos", [], |r| r.get(0)))
+                .and_then(|db| {
+                    let count = |condition: &str| {
+                        let sql = format!("SELECT count(*) FROM videos {condition}");
+                        db.query_row(&sql, [], |row| row.get(0))
+                    };
+                    // As cópias mais antigas são de antes da lixeira.
+                    count("WHERE deleted_at IS NULL").or_else(|_| count(""))
+                })
                 .ok();
             Copy {
                 name,
@@ -103,6 +110,14 @@ pub fn open(dir: &Path, name: &str) -> Result<Connection> {
         ));
     }
     Ok(db)
+}
+
+/// Apaga uma cópia da lista, mesmo que esteja estragada.
+pub fn delete(dir: &Path, name: &str) -> Result<()> {
+    if !files(dir).iter().any(|(known, _, _)| known == name) {
+        return Err(AppError::NotFound("A cópia"));
+    }
+    Ok(fs::remove_file(dir.join(FOLDER).join(name))?)
 }
 
 pub fn save(db: &Connection, dir: &Path, kind: Kind) -> Result<()> {
@@ -209,6 +224,23 @@ mod tests {
             .any(|c| c.name.starts_with("2020-01-24") && c.kind == Kind::Diaria));
         assert!(!copies.iter().any(|c| c.name.starts_with("2020-01-15")));
         assert!(dir.0.join(FOLDER).join("anotações do dono.db").exists());
+    }
+
+    #[test]
+    fn only_a_listed_copy_can_be_deleted() {
+        let dir = TempDir::new();
+        save(&memory(), &dir.0, Kind::Antes).unwrap();
+        touch(&dir.0, "2020-01-01T10-00-00Z-diaria.db");
+        touch(&dir.0, "anotações do dono.db");
+        fs::write(dir.0.join("newzstudio.db"), "x").unwrap();
+        for name in ["anotações do dono.db", "../newzstudio.db", "", "."] {
+            assert!(delete(&dir.0, name).is_err(), "{name}");
+        }
+        delete(&dir.0, "2020-01-01T10-00-00Z-diaria.db").unwrap();
+        assert!(delete(&dir.0, "2020-01-01T10-00-00Z-diaria.db").is_err());
+        assert_eq!(list(&dir.0).len(), 1);
+        assert!(dir.0.join(FOLDER).join("anotações do dono.db").exists());
+        assert!(dir.0.join("newzstudio.db").exists());
     }
 
     #[test]

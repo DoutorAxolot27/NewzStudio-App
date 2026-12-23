@@ -80,15 +80,16 @@ export function Field({ label, hint, error, children }: {
   );
 }
 
-export function Segmented<T extends string>({ label, value, options, onChange }: {
+export function Segmented<T extends string>({ label, value, options, disabled, onChange }: {
   label: string;
   value: T;
+  disabled?: boolean;
   options: { id: T; label: string }[];
   onChange: (value: T) => void;
 }) {
   const name = useId();
   return (
-    <fieldset className="segmented">
+    <fieldset className="segmented" disabled={disabled}>
       <legend className="sr-only">{label}</legend>
       {options.map((option) => (
         <label key={option.id}>

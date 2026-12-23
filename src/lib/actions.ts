@@ -1,11 +1,13 @@
 /** Ações que gravam no banco. Devolvem `null` ou `false` quando falham, já com aviso na tela. */
 import { api, messageOf } from "./api";
-import { enqueue, load, openVideo, toast, useStore } from "./store";
+import { enqueue, load, openVideo, saveAll, toast, useStore } from "./store";
 import { plural } from "./text";
 import type {
   ChannelInput,
   Copy,
   FileKind,
+  Preset,
+  PresetInput,
   ProjectInput,
   Replaced,
   Seen,
@@ -14,6 +16,7 @@ import type {
   TaskInput,
   TaskPatch,
   TemplateInput,
+  Trashed,
   Video,
   VideoInput,
   VideoPatch,
@@ -60,6 +63,57 @@ export const createVideo = (input: VideoInput) =>
     (video) => set((s) => ({ videos: [...s.videos, video] })),
   );
 
+/**
+ * Põe na tela vídeos que voltaram do banco com mais mudanças do que as pedidas, como as do padrão do canal.
+ * O que a pessoa mudou depois de `before` continua valendo: a gravação dela já está na fila.
+ */
+function take(before: Video[], saved: Video[]) {
+  const old = new Map(before.map((v) => [v.id, v]));
+  const fresh = new Map(saved.map((v) => [v.id, v]));
+  const refilled = new Map<number, Partial<Video>>();
+  const videos = useStore.getState().videos.map((video) => {
+    const next = fresh.get(video.id);
+    const was = old.get(video.id);
+    if (!next || !was) return video;
+    const changed: Partial<Video> = {};
+    for (const key of Object.keys(next) as (keyof Video)[]) {
+      const same = JSON.stringify(next[key]) === JSON.stringify(video[key]);
+      if (!same && video[key] === was[key]) Object.assign(changed, { [key]: next[key] });
+    }
+    refilled.set(video.id, changed);
+    return { ...video, ...changed };
+  });
+  set({ videos, refilled });
+}
+
+/** Trocar de canal ou de formato traz também o que é padrão no destino. */
+export async function switchVideo(id: number, patch: Pick<VideoPatch, "channelId" | "format">) {
+  // O padrão só entra onde nada foi escrito: o que está sendo digitado precisa chegar antes.
+  await saveAll();
+  set((s) => ({ videos: s.videos.map((v) => (v.id === id ? { ...v, ...patch } : v)) }));
+  const before = useStore.getState().videos;
+  try {
+    const saved = await enqueue(() => api.updateVideo(id, patch));
+    take(before, [saved]);
+  } catch (error) {
+    toast(messageOf(error), "error");
+    await load();
+  }
+}
+
+/** Guarda as medidas do arquivo, que dizem se é um Short. Falhar aqui não atrapalha ninguém. */
+export async function measureFile(id: number, width: number, height: number, seconds: number): Promise<boolean> {
+  await saveAll();
+  const before = useStore.getState().videos;
+  try {
+    const saved = await enqueue(() => api.measureFile(id, width, height, seconds));
+    take(before, [saved]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Aparece na tela na hora; se o banco recusar, tudo volta ao que está gravado. */
 export async function updateVideo(id: number, patch: VideoPatch): Promise<boolean> {
   set((s) => ({ videos: s.videos.map((v) => (v.id === id ? { ...v, ...patch } : v)) }));
@@ -103,25 +157,45 @@ export function reorder(videos: Video[], id: number, stage: Stage, before: numbe
 
 export async function moveVideo(id: number, stage: Stage, before: number | null = null) {
   set((s) => ({ videos: reorder(s.videos, id, stage, before) }));
+  // Ao deixar de ser só uma ideia, o vídeo recebe o padrão do canal onde nada foi escrito.
+  await saveAll();
+  const now = useStore.getState().videos;
   try {
-    await enqueue(() => api.moveVideo(id, stage, before));
+    const { video } = await enqueue(() => api.moveVideo(id, stage, before));
+    take(now, [video]);
   } catch (error) {
     toast(messageOf(error), "error");
     await load();
   }
 }
 
-export const deleteVideo = (id: number) =>
-  attemptVoid(
+/** Vai para a lixeira, com a chance de voltar atrás na hora. */
+export async function deleteVideo(id: number) {
+  await saveAll();
+  const title = useStore.getState().videos.find((v) => v.id === id)?.title ?? "";
+  return attemptVoid(
     () => api.deleteVideo(id),
-    () =>
+    () => {
       set((s) => ({
         videos: drop(s.videos, id),
         tasks: s.tasks.filter((t) => t.videoId !== id),
         uploads: s.uploads.filter((u) => u.videoId !== id),
         editing: s.editing === id ? null : s.editing,
-      })),
+      }));
+      toast(`“${title}” foi para a lixeira.`, "info", { label: "Desfazer", run: () => void restoreVideo(id) });
+    },
   );
+}
+
+/** Traz de volta com os textos, as tarefas e o histórico; os envios chegam pelo aviso do backend. */
+export const restoreVideo = (id: number) =>
+  attempt(
+    () => api.restoreVideo(id),
+    ({ video, tasks }) => set((s) => ({ videos: [...drop(s.videos, id), video], tasks })),
+  );
+
+export const listTrash = async (): Promise<Trashed[]> => (await attempt(api.trash, () => undefined)) ?? [];
+export const emptyTrash = (id: number | null) => attemptVoid(() => api.emptyTrash(id), () => undefined);
 
 // Tarefas --------------------------------------------------------------------
 
@@ -188,6 +262,8 @@ export const deleteChannel = (id: number) =>
       set((s) => ({
         channels: drop(s.channels, id),
         templates: s.templates.filter((t) => t.channelId !== id),
+        presets: s.presets.filter((p) => p.channelId !== id),
+        playlists: s.playlists.filter((p) => p.channelId !== id),
         connections: s.connections.filter((c) => c.channelId !== id),
       })),
   );
@@ -246,6 +322,19 @@ export const deleteTemplate = (id: number) =>
     () => set((s) => ({ templates: drop(s.templates, id) })),
   );
 
+export async function savePreset(channelId: number, format: Preset["format"], input: PresetInput, waiting: boolean) {
+  await saveAll();
+  const before = useStore.getState().videos;
+  return attempt(
+    () => api.savePreset(channelId, format, input, waiting),
+    ({ preset, videos }) => {
+      const others = (p: Preset) => p.channelId !== channelId || p.format !== format;
+      set((s) => ({ presets: [...s.presets.filter(others), preset] }));
+      take(before, videos);
+    },
+  );
+}
+
 export const updateSettings = (patch: Partial<Settings>) =>
   attempt(
     () => api.updateSettings(patch),
@@ -264,11 +353,13 @@ export async function dailyCopy() {
 
 export const listCopies = async (): Promise<Copy[]> => (await attempt(api.copies, () => undefined)) ?? [];
 
+export const deleteCopy = (name: string) => attemptVoid(() => api.deleteCopy(name), () => undefined);
+
 /** Depois de trocar todos os dados, nada do que estava aberto continua valendo. */
 async function replaceData(job: () => Promise<Replaced | null>, done: string) {
   const result = await attempt(job, () => undefined);
   if (!result) return;
-  set({ editing: null, composing: null, searching: false, connecting: null, live: null });
+  set({ editing: null, composing: null, searching: false, connecting: null, presetting: null, live: null });
   await load();
   toast(`${done}: ${plural(result.videos, "vídeo", "vídeos")} e ${plural(result.projects, "projeto", "projetos")}.`);
 }
@@ -315,7 +406,10 @@ export const disconnect = (id: number) =>
   direct(
     () => api.disconnect(id),
     ({ revoked }) => {
-      set((s) => ({ connections: s.connections.filter((c) => c.channelId !== id) }));
+      set((s) => ({
+        connections: s.connections.filter((c) => c.channelId !== id),
+        playlists: s.playlists.filter((p) => p.channelId !== id),
+      }));
       toast(
         revoked
           ? "Canal desconectado."
@@ -325,6 +419,9 @@ export const disconnect = (id: number) =>
     },
   );
 
+export const syncPlaylists = (channelId: number) =>
+  direct(() => api.syncPlaylists(channelId), (playlists) => set({ playlists }));
+
 // Quem conta o que mudou em um envio é o aviso do backend (`applyNews`), nunca a resposta destes
 // pedidos: ela pode chegar depois de um aviso mais novo.
 /** Entra na fila de gravações para sair depois da última edição do vídeo. */
@@ -332,7 +429,7 @@ export const createUpload = (videoId: number, seen: Seen) =>
   attemptVoid(() => api.createUpload(videoId, seen), () => undefined);
 export const pauseUpload = (id: number) => direct(() => api.pauseUpload(id));
 export const cancelUpload = (id: number) => direct(() => api.cancelUpload(id));
-export const retryThumb = (id: number) => direct(() => api.retryThumb(id));
+export const retryUpload = (id: number) => direct(() => api.retryUpload(id));
 export const resumeUpload = (id: number) => direct(() => api.resumeUpload(id));
 export const forgetUpload = (id: number) => direct(() => api.forgetUpload(id));
 export const openUpload = (id: number, page: "watch" | "studio") => direct(() => api.openUpload(id, page));

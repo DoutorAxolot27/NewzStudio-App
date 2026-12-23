@@ -2,7 +2,7 @@
 
 Aplicativo de Windows para enviar e organizar vídeos de vários canais do YouTube. Solte o arquivo, confira o título e quem pode ver, e envie. Tudo fica no seu computador: não há servidor, conta própria nem anúncio.
 
-Esta é a **fase 0.2**. O que vem depois está em [PLANO.md](PLANO.md), e as regras do produto em [NewzStudio-v0.2.md](NewzStudio-v0.2.md).
+Esta é a **versão 0.2.1**. O que vem depois está em [PLANO.md](PLANO.md), e as regras do produto em [NewzStudio-v0.2.md](NewzStudio-v0.2.md).
 
 ## Começar
 
@@ -13,6 +13,11 @@ Esta é a **fase 0.2**. O que vem depois está em [PLANO.md](PLANO.md), e as reg
 ## O que já funciona
 
 - **Publicar:** título, descrição, thumbnail, tags, categoria, idioma, agendamento e quem pode ver. Todo vídeo começa privado e nada sai sem uma confirmação.
+- **Padrão do canal:** começo e fim do título, descrição, tags, horários e o que mais se repete já vêm prontos em cada vídeo novo, com um padrão para vídeos longos e outro para Shorts.
+- **Shorts e vídeos longos** separados em abas. O aplicativo mede o arquivo e avisa quando ele não combina com o tipo escolhido.
+- **Agendar com um clique** nos horários de costume, sem repetir o de outro vídeo do canal.
+- **Playlists:** marque as que já existem no canal, e o vídeo entra nelas depois do envio. Pede uma permissão a mais, só a quem quiser usar.
+- **Lixeira:** excluir um vídeo daqui pode ser desfeito por 30 dias. O arquivo e o que está no YouTube não mudam.
 - **Envio:** mostra o andamento, dá para pausar, continua de onde parou se a internet cair ou o aplicativo fechar, e confere o canal antes de cada vídeo.
 - **Vários canais:** cada um com a foto que tem no YouTube, a própria autorização, cor e modelos de descrição.
 - **Visão geral e Calendário:** o que está marcado para as próximas semanas, atrasados e tarefas.
@@ -26,7 +31,9 @@ Atalhos: `Ctrl+K` busca, `Ctrl+N` cria um vídeo, `Esc` fecha a janela. Na Produ
 ## Limitações
 
 - Enquanto não houver uma credencial oficial do NewzStudio, cada pessoa cria a sua no Google Cloud. São até 100 envios por dia, somando todos os canais.
-- Mudar um vídeo que já foi enviado, usar playlists e ver estatísticas é no YouTube Studio. O aplicativo tem um botão que leva até lá.
+- Mudar um vídeo que já foi enviado, criar playlists e ver estatísticas é no YouTube Studio. O aplicativo tem um botão que leva até lá.
+- Tela final e cards também são no Studio: o YouTube não deixa nenhum aplicativo mexer neles. Depois do envio, o NewzStudio mostra os passos e abre a página do vídeo.
+- O tipo Short é uma intenção sua. Quem decide é o YouTube, pelo formato e pela duração.
 - O envio precisa do aplicativo aberto. O agendamento não: depois de confirmado, quem publica é o YouTube.
 - A cópia diária é feita ao abrir. O que você criar depois só entra na do dia seguinte, ou em uma exportação.
 - Só envia para o YouTube. TikTok, Instagram, Facebook e X estão no [plano](PLANO.md), com o que cada um permite.
@@ -39,7 +46,7 @@ Ficam em `%APPDATA%\app.newzstudio.desktop`. O botão **Abrir pasta**, em Config
 
 - **Vídeos:** o aplicativo guarda só onde o arquivo está. Ele nunca copia, muda ou apaga o seu vídeo.
 - **Autorizações:** ficam no cofre de senhas do Windows, fora do banco, das cópias e da exportação. Veja a [política de privacidade](docs/PRIVACIDADE.md).
-- **Cópias:** ficam na subpasta `copias`, uma por dia e outra antes de restaurar ou importar. São mantidas as 10 mais recentes de cada tipo. Elas protegem contra erros, não contra a perda do computador: para isso, exporte e guarde o arquivo em outro lugar.
+- **Cópias:** ficam na subpasta `copias`, uma por dia e outra antes de restaurar ou importar. São mantidas as 10 mais recentes de cada tipo, e dá para apagar qualquer uma em Configurações. Elas protegem contra erros, não contra a perda do computador: para isso, exporte e guarde o arquivo em outro lugar.
 - **Exportar e importar:** um arquivo JSON com textos, datas e canais. Importar troca os dados atuais, depois de conferir o arquivo inteiro, e pede para conectar os canais de novo.
 - **Banco com defeito:** se o banco não abrir, o aplicativo explica o motivo e oferece as cópias. Ao restaurar, o arquivo com defeito é guardado como `newzstudio-com-defeito-1.db`.
 

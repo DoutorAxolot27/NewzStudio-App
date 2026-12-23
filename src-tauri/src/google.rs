@@ -4,6 +4,7 @@
 //! - login: <https://developers.google.com/identity/protocols/oauth2/native-app>
 //! - envio: <https://developers.google.com/youtube/v3/guides/using_resumable_upload_protocol>
 
+use crate::playlists::Chosen;
 use base64::prelude::{Engine, BASE64_STANDARD, BASE64_URL_SAFE_NO_PAD};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -21,6 +22,10 @@ pub const SCOPES: [&str; 2] = [
     "https://www.googleapis.com/auth/youtube.upload",
     "https://www.googleapis.com/auth/youtube.readonly",
 ];
+/// Pedida só a quem quer usar playlists. O Google não tem uma permissão menor para isso.
+pub const PLAYLISTS: &str = "https://www.googleapis.com/auth/youtube.force-ssl";
+/// O YouTube devolve até 50 por página.
+const PLAYLIST_PAGES: usize = 10;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -116,6 +121,16 @@ pub struct Identity {
     pub youtube_id: String,
     pub title: String,
     pub avatar: String,
+}
+
+/// O que a pessoa autorizou na página do Google.
+pub struct Grant {
+    /// Autorização permanente, que vai para o cofre.
+    pub refresh: String,
+    /// Autorização de uma hora.
+    pub access: String,
+    /// Também deixou mexer em playlists.
+    pub playlists: bool,
 }
 
 /// Como um vídeo está no YouTube.
@@ -256,7 +271,7 @@ fn explain_reason(status: u16, reason: &str) -> Failure {
         ),
         (_, "insufficientPermissions" | "ACCESS_TOKEN_SCOPE_INSUFFICIENT") => Failure::new(
             Kind::Expired,
-            "Faltou uma permissão. Conecte o canal de novo e deixe as duas marcadas.",
+            "Faltou uma permissão. Conecte o canal de novo e deixe todas marcadas.",
         ),
         (_, "invalidTitle") => refused("O YouTube recusou o título."),
         (_, "invalidDescription") => refused("O YouTube recusou a descrição."),
@@ -264,9 +279,14 @@ fn explain_reason(status: u16, reason: &str) -> Failure {
         (_, "invalidCategoryId") => refused("O YouTube não aceita esta categoria."),
         (_, "invalidPublishAt") => refused("O YouTube recusou o horário marcado."),
         (_, "forbiddenPrivacySetting") => refused("O YouTube não deixa este canal usar essa visibilidade."),
+        (_, "playlistNotFound") => refused("A playlist não existe mais."),
+        (_, "playlistContainsMaximumNumberOfVideos") => refused("A playlist está cheia."),
+        (_, "playlistItemsNotAccessible") => refused("O YouTube não deixou mexer nesta playlist."),
+        (_, "playlistOperationUnsupported") => refused("Esta playlist não aceita vídeos de aplicativos."),
         (_, "invalidImage") => refused("O YouTube recusou a imagem da thumbnail."),
         (_, "uploadTooLarge") | (413, _) => refused("O arquivo passa do tamanho que o YouTube aceita."),
-        (_, "rateLimitExceeded" | "userRateLimitExceeded" | "uploadRateLimitExceeded") | (429, _) => {
+        // 409: duas mudanças ao mesmo tempo. Quem repete pergunta antes se a primeira valeu.
+        (_, "rateLimitExceeded" | "userRateLimitExceeded" | "uploadRateLimitExceeded") | (409 | 429, _) => {
             Failure::new(Kind::Busy, "O YouTube pediu para esperar um pouco.")
         }
         (401, _) => Failure::new(Kind::Expired, "A autorização deste canal venceu. Conecte de novo."),
@@ -382,16 +402,20 @@ impl Google {
 
     // Login ------------------------------------------------------------------
 
-    pub fn begin(&self, client: &Client, port: u16) -> Result<Pending> {
+    pub fn begin(&self, client: &Client, port: u16, playlists: bool) -> Result<Pending> {
         let verifier = random()?;
         let state = random()?;
         let redirect = format!("http://127.0.0.1:{port}");
         let challenge = BASE64_URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
+        let mut scopes = SCOPES.to_vec();
+        if playlists {
+            scopes.push(PLAYLISTS);
+        }
         let query = form(&[
             ("client_id", &client.client_id),
             ("redirect_uri", &redirect),
             ("response_type", "code"),
-            ("scope", &SCOPES.join(" ")),
+            ("scope", &scopes.join(" ")),
             ("code_challenge", &challenge),
             ("code_challenge_method", "S256"),
             ("state", &state),
@@ -408,12 +432,7 @@ impl Google {
     }
 
     /// Troca o código do navegador pela autorização permanente e pela de uma hora.
-    pub fn finish(
-        &self,
-        client: &Client,
-        pending: &Pending,
-        code: &str,
-    ) -> Result<(String, String)> {
+    pub fn finish(&self, client: &Client, pending: &Pending, code: &str) -> Result<Grant> {
         let body = self.token(&[
             ("client_id", &client.client_id),
             ("client_secret", &client.client_secret),
@@ -422,17 +441,22 @@ impl Google {
             ("grant_type", "authorization_code"),
             ("redirect_uri", &pending.redirect),
         ])?;
-        let granted = string(&body["scope"]);
-        if !SCOPES.iter().all(|s| granted.split(' ').any(|g| g == *s)) {
+        let scope = string(&body["scope"]);
+        let granted = |wanted: &str| scope.split(' ').any(|given| given == wanted);
+        if !SCOPES.iter().all(|wanted| granted(wanted)) {
             return Err(Failure::refused(
-                "Faltou uma permissão. Tente de novo e deixe as duas marcadas na página do Google.",
+                "Faltou uma permissão. Tente de novo e deixe todas marcadas na página do Google.",
             ));
         }
         match (
             body["refresh_token"].as_str(),
             body["access_token"].as_str(),
         ) {
-            (Some(refresh), Some(access)) => Ok((refresh.into(), access.into())),
+            (Some(refresh), Some(access)) => Ok(Grant {
+                refresh: refresh.into(),
+                access: access.into(),
+                playlists: granted(PLAYLISTS),
+            }),
             _ => Err(Failure::unexpected()),
         }
     }
@@ -614,6 +638,59 @@ impl Google {
             Some(id) => self.video(access, id),
             None => Ok(None),
         }
+    }
+
+    // Playlists ---------------------------------------------------------------
+
+    /// As playlists do canal, na ordem do YouTube.
+    pub fn playlists(&self, access: &str) -> Result<Vec<Chosen>> {
+        let mut found = Vec::new();
+        let mut page = String::new();
+        for _ in 0..PLAYLIST_PAGES {
+            let mut query = vec![("part", "snippet"), ("mine", "true"), ("maxResults", "50")];
+            if !page.is_empty() {
+                query.push(("pageToken", &page));
+            }
+            let body = match self.get(access, "playlists", &query) {
+                // Um canal novo, sem nada, ainda não existe para esta consulta.
+                Err(failure) if failure.kind == Kind::Gone => break,
+                other => other?,
+            };
+            for item in body["items"].as_array().into_iter().flatten() {
+                let id = string(&item["id"]);
+                if crate::validate::playlists(std::slice::from_ref(&id)).is_ok() {
+                    let title = string(&item["snippet"]["title"]);
+                    found.push(Chosen { id, title });
+                }
+            }
+            page = string(&body["nextPageToken"]);
+            if page.is_empty() {
+                break;
+            }
+        }
+        Ok(found)
+    }
+
+    /// Põe o vídeo no fim da playlist, se ele ainda não estiver lá. Dá para repetir sem duplicar.
+    pub fn add_to_playlist(&self, access: &str, playlist: &str, video: &str) -> Result<()> {
+        let query = [("part", "id"), ("playlistId", playlist), ("videoId", video)];
+        let there = self.get(access, "playlistItems", &query)?;
+        if there["items"]
+            .as_array()
+            .is_some_and(|items| !items.is_empty())
+        {
+            return Ok(());
+        }
+        let response = self
+            .agent
+            .post(format!("{}/playlistItems?part=snippet", self.urls.api))
+            .header("authorization", format!("Bearer {access}"))
+            .send_json(json!({"snippet": {
+                "playlistId": playlist,
+                "resourceId": {"kind": "youtube#video", "videoId": video},
+            }}))
+            .map_err(offline)?;
+        check(response).map(|_| ())
     }
 
     // Envio -------------------------------------------------------------------
@@ -805,7 +882,7 @@ mod tests {
             client_id: "a b".into(),
             client_secret: "segredo".into(),
         };
-        let pending = google.begin(&client, 5123).unwrap();
+        let pending = google.begin(&client, 5123, false).unwrap();
         assert!(pending
             .url
             .starts_with("https://accounts.google.com/o/oauth2/v2/auth?client_id=a%20b&"));
@@ -820,7 +897,11 @@ mod tests {
         // O segredo e o código de conferência nunca passam pelo navegador.
         assert!(!pending.url.contains("segredo") && !pending.url.contains(&pending.verifier));
         assert!((43..=128).contains(&pending.verifier.len()));
-        assert_ne!(pending.state, google.begin(&client, 5123).unwrap().state);
+        // A permissão maior só é pedida a quem quer playlists.
+        assert!(!pending.url.contains("force-ssl"));
+        let other = google.begin(&client, 5123, true).unwrap();
+        assert!(other.url.contains("youtube.force-ssl&"));
+        assert_ne!(pending.state, other.state);
     }
 
     #[test]
@@ -844,6 +925,8 @@ mod tests {
         assert_eq!(explain_reason(403, "rateLimitExceeded").kind, Kind::Busy);
         assert_eq!(explain_reason(403, "quotaExceeded").kind, Kind::Refused);
         assert_eq!(explain_reason(404, "").kind, Kind::Gone);
+        assert_eq!(explain_reason(404, "playlistNotFound").kind, Kind::Refused);
+        assert_eq!(explain_reason(409, "aborted").kind, Kind::Busy);
         let odd = explain_reason(400, "novo<script>");
         assert_eq!(odd.message, "O YouTube recusou o pedido (400 novoscript).");
         assert_eq!(

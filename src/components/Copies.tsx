@@ -1,20 +1,22 @@
+import { Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { listCopies, restoreCopy } from "../lib/actions";
+import { deleteCopy, listCopies, restoreCopy } from "../lib/actions";
 import { dayOf, relativeDay, timeOf } from "../lib/dates";
 import { useTimeZone, useToday } from "../lib/hooks";
 import { plural } from "../lib/text";
 import type { Copy } from "../lib/types";
-import { Button, Confirm } from "./ui";
+import { Button, Confirm, IconButton } from "./ui";
 
 const SHORT = 4;
 
-/** Cópias de segurança guardadas, com a opção de voltar para uma delas. */
+/** Cópias de segurança guardadas, para voltar a uma delas ou apagar. */
 export function Copies({ title }: { title?: string }) {
   const timeZone = useTimeZone();
   const today = useToday();
   const [copies, setCopies] = useState<Copy[] | null>(null);
   const [all, setAll] = useState(false);
   const [chosen, setChosen] = useState<Copy | null>(null);
+  const [removing, setRemoving] = useState<Copy | null>(null);
   const [busy, setBusy] = useState(false);
 
   const refresh = useCallback(async () => setCopies(await listCopies()), []);
@@ -47,6 +49,9 @@ export function Copies({ title }: { title?: string }) {
                 Restaurar
               </Button>
             )}
+            <IconButton label={`Apagar a cópia de ${when(copy)}`} disabled={busy} onClick={() => setRemoving(copy)}>
+              <Trash2 size={16} />
+            </IconButton>
           </li>
         ))}
       </ul>
@@ -54,6 +59,16 @@ export function Copies({ title }: { title?: string }) {
         <Button kind="ghost" onClick={() => setAll(!all)}>
           {all ? "Mostrar menos" : `Mostrar todas (${copies.length})`}
         </Button>
+      )}
+      {removing && (
+        <Confirm
+          title={`Apagar a cópia de ${when(removing)}?`}
+          action="Apagar cópia"
+          onConfirm={() => void deleteCopy(removing.name).then(refresh)}
+          onClose={() => setRemoving(null)}
+        >
+          Essa cópia não volta. O que está no aplicativo agora e as outras cópias não mudam.
+        </Confirm>
       )}
       {chosen && (
         <Confirm

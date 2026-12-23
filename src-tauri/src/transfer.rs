@@ -5,7 +5,7 @@
 
 use crate::error::{AppError, Result};
 use crate::validate::{self, DESCRIPTION_MAX, TITLE_MAX};
-use crate::{channels, db, projects, tasks, templates, videos};
+use crate::{channels, db, presets, projects, tasks, templates, videos};
 use rusqlite::types::{Value as Sql, ValueRef};
 use rusqlite::{params_from_iter, Connection};
 use serde::{Deserialize, Serialize};
@@ -13,21 +13,22 @@ use serde_json::{Map, Value};
 
 const APP: &str = "NewzStudio";
 /// Na ordem em que podem ser preenchidas. Uma tabela com dados sensíveis ou que só valem neste
-/// computador nunca entra aqui: veja `LOCAL`.
-const TABLES: [&str; 8] = [
-    "google_profiles",
-    "channels",
-    "projects",
-    "videos",
-    "drafts",
-    "tasks",
-    "templates",
-    "settings",
+/// computador nunca entra aqui: veja `LOCAL`. O número é a versão do banco em que ela surgiu.
+const TABLES: [(&str, usize); 9] = [
+    ("google_profiles", 1),
+    ("channels", 1),
+    ("projects", 1),
+    ("videos", 1),
+    ("drafts", 1),
+    ("tasks", 1),
+    ("templates", 1),
+    ("settings", 1),
+    ("presets", 3),
 ];
 
-/// Ficam de fora: caminhos de arquivos, conexões e envios.
+/// Ficam de fora: caminhos de arquivos, conexões, o que veio delas e envios.
 #[cfg(test)]
-const LOCAL: [&str; 3] = ["files", "connections", "uploads"];
+const LOCAL: [&str; 4] = ["files", "connections", "playlists", "uploads"];
 
 type Row = Map<String, Value>;
 
@@ -47,8 +48,8 @@ fn refused(reason: impl std::fmt::Display) -> AppError {
 
 pub fn export(db: &Connection) -> Result<String> {
     let mut tables = std::collections::BTreeMap::new();
-    for table in TABLES {
-        let mut statement = db.prepare(&format!("SELECT * FROM {table} ORDER BY 1"))?;
+    for (table, _) in TABLES {
+        let mut statement = db.prepare(&format!("SELECT * FROM {table} ORDER BY 1, 2"))?;
         let columns: Vec<String> = statement.column_names().map(String::from).collect();
         let rows = statement.query_map([], |row| {
             columns
@@ -87,15 +88,20 @@ pub fn import(bytes: &[u8]) -> Result<Connection> {
     if file.schema > db::VERSION {
         return Err(refused("ele foi criado por uma versão mais nova"));
     }
-    if let Some(table) = file.tables.keys().find(|t| !TABLES.contains(&t.as_str())) {
+    let expected: Vec<&str> = TABLES
+        .iter()
+        .filter(|(_, since)| *since <= file.schema)
+        .map(|(table, _)| *table)
+        .collect();
+    if let Some(table) = file.tables.keys().find(|t| !expected.contains(&t.as_str())) {
         return Err(refused(format!("a parte “{table}” é desconhecida")));
     }
 
     let mut staging = db::staging(file.schema).map_err(refused)?;
-    for table in TABLES.iter().rev() {
+    for table in expected.iter().rev() {
         staging.execute(&format!("DELETE FROM {table}"), [])?;
     }
-    for table in TABLES {
+    for table in expected {
         let rows = file
             .tables
             .get(table)
@@ -171,24 +177,41 @@ fn check(db: &Connection) -> Result<()> {
         instant(&project.created_at)?;
         instant(&project.updated_at)?;
     }
-    for video in videos::list(db)? {
+    for video in videos::list_all(db)? {
         same(validate::name(&video.title, "título", TITLE_MAX)? == video.title)?;
         validate::text(&video.idea, "ideia", videos::IDEA_MAX)?;
         validate::text(&video.script, "roteiro", videos::SCRIPT_MAX)?;
         validate::text(&video.description, "descrição", DESCRIPTION_MAX)?;
         validate::name(&video.language, "idioma", 20)?;
         validate::one_of(&video.category, &validate::CATEGORIES, "categoria")?;
+        same(validate::playlists(&video.playlists)? == video.playlists)?;
         instant(&video.created_at)?;
         instant(&video.updated_at)?;
         video.scheduled_at.as_deref().map(instant).transpose()?;
     }
-    for task in tasks::list(db)? {
+    let mut statement = db.prepare("SELECT deleted_at FROM videos WHERE deleted_at IS NOT NULL")?;
+    for at in statement.query_map([], |row| row.get::<_, String>(0))? {
+        instant(&at?)?;
+    }
+    for task in tasks::list_all(db)? {
         same(validate::name(&task.title, "tarefa", 200)? == task.title)?;
         let due_on = task.due_on.as_deref().map(validate::day).transpose()?;
         same(due_on == task.due_on)?;
     }
     for template in templates::list(db)? {
         templates::check(&template)?;
+    }
+    // Fora do formato, as listas seriam lidas como vazias.
+    let mut statement = db.prepare(
+        "SELECT playlists_json FROM drafts UNION ALL SELECT playlists_json FROM presets
+         UNION ALL SELECT times_json FROM presets UNION ALL SELECT tags_json FROM presets",
+    )?;
+    for json in statement.query_map([], |row| row.get::<_, String>(0))? {
+        serde_json::from_str::<Vec<String>>(&json?)
+            .map_err(|_| AppError::invalid("há uma lista fora do formato."))?;
+    }
+    for preset in presets::list(db)? {
+        presets::check(&preset)?;
     }
     let mut statement =
         db.prepare("SELECT tags_json FROM drafts UNION ALL SELECT tags_json FROM templates")?;
@@ -249,6 +272,9 @@ mod tests {
             },
         )
         .unwrap();
+        presets::save(&db, 1, "video", presets::tests::aulas()).unwrap();
+        let trashed = videos::create(&mut db, videos::tests::input(2, "Desisti")).unwrap();
+        videos::delete(&db, trashed.id).unwrap();
         settings::update(
             &mut db,
             SettingsPatch {
@@ -268,7 +294,28 @@ mod tests {
         assert_eq!(channels::list_channels(&copy).unwrap().len(), 5);
         // Um item novo não pode reaproveitar o número de outro.
         let next = videos::create(&mut { copy }, videos::tests::input(1, "Outro")).unwrap();
-        assert_eq!(next.id, 2);
+        assert_eq!(next.id, 3);
+    }
+
+    /// Um arquivo exportado antes desta versão não tem as partes novas.
+    #[test]
+    fn an_older_file_is_brought_up_to_date() {
+        let mut file: Value = serde_json::from_str(&export(&filled()).unwrap()).unwrap();
+        file["schema"] = 2.into();
+        assert!(
+            import(file.to_string().as_bytes()).is_err(),
+            "aceitou uma parte de outra versão"
+        );
+        let tables = file["tables"].as_object_mut().unwrap();
+        tables.remove("presets");
+        for (table, column) in [("videos", "deleted_at"), ("drafts", "playlists_json")] {
+            for row in tables[table].as_array_mut().unwrap() {
+                row.as_object_mut().unwrap().remove(column);
+            }
+        }
+        let db = import(file.to_string().as_bytes()).unwrap();
+        assert_eq!(videos::list(&db).unwrap().len(), 2);
+        assert!(presets::list(&db).unwrap().is_empty());
     }
 
     #[test]
@@ -301,7 +348,7 @@ mod tests {
                 .err()
                 .map(|e| e.to_string())
         };
-        let cases: [(&str, Value, &str); 16] = [
+        let cases: [(&str, Value, &str); 21] = [
             ("/app", "Outro".into(), "outro programa"),
             ("/schema", 99.into(), "mais nova"),
             ("/tables/videos", Value::Null, "incompleto"),
@@ -320,6 +367,19 @@ mod tests {
             ("/tables/drafts/0/category", "999".into(), "categoria"),
             ("/tables/drafts/0/visibility", "todos".into(), "drafts"),
             ("/tables/drafts/0/made_for_kids", 2.into(), "drafts"),
+            (
+                "/tables/drafts/0/playlists_json",
+                "[\"a b\"]".into(),
+                "Playlist",
+            ),
+            ("/tables/drafts/0/playlists_json", "{}".into(), "lista"),
+            ("/tables/videos/1/deleted_at", "ontem".into(), "Data"),
+            (
+                "/tables/presets/0/times_json",
+                "[\"25:00\"]".into(),
+                "Horário",
+            ),
+            ("/tables/presets/0/title_start", " x".into(), "padrão"),
             ("/tables/channels/0/color", "verde".into(), "cor"),
             ("/tables/tasks/0/due_on", "amanhã".into(), "Data"),
         ];
@@ -353,7 +413,7 @@ mod tests {
         for table in tables {
             let table = table.unwrap();
             assert!(
-                TABLES.contains(&&*table) != LOCAL.contains(&&*table),
+                TABLES.iter().any(|(name, _)| *name == table) != LOCAL.contains(&&*table),
                 "{table}"
             );
         }

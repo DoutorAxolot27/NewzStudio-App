@@ -1,6 +1,6 @@
-import { ExternalLink, Pause, Play, RotateCcw, X } from "lucide-react";
+import { ExternalLink, Pause, Play, RotateCcw, Trash2, X } from "lucide-react";
 import { useState, type CSSProperties } from "react";
-import { cancelUpload, forgetUpload, openUpload, pauseUpload, resumeUpload, retryThumb } from "../lib/actions";
+import { cancelUpload, deleteVideo, forgetUpload, openUpload, pauseUpload, resumeUpload, retryUpload } from "../lib/actions";
 import { useTimeZone, useToday } from "../lib/hooks";
 import { isOpen, tell } from "../lib/publish";
 import { openVideo, useStore } from "../lib/store";
@@ -32,6 +32,8 @@ export function UploadCard({ upload, channel, title }: {
   const told = tell(upload, live, today, timeZone);
   const part = upload.total ? Math.min(1, (live?.sent ?? upload.sent) / upload.total) : 0;
   const percent = Math.floor(part * 100);
+  const sent = upload.state === "enviado" && upload.remoteState !== "removido" && upload.remoteState !== "recusado";
+  const failed = [upload.thumb === "falhou" && "thumbnail", upload.playlists === "falhou" && "playlists"].filter(Boolean);
   const broken = upload.state === "enviado" && upload.remoteState === "recusado";
 
   return (
@@ -80,9 +82,9 @@ export function UploadCard({ upload, channel, title }: {
             <X size={17} />
           </IconButton>
         )}
-        {upload.state === "enviado" && upload.thumb === "falhou" && (
-          <Button onClick={() => void retryThumb(upload.id)}>
-            <RotateCcw size={14} /> Enviar thumbnail
+        {sent && failed.length > 0 && (
+          <Button onClick={() => void retryUpload(upload.id)}>
+            <RotateCcw size={14} /> Repetir {failed.join(" e ")}
           </Button>
         )}
         {upload.state === "enviado" && upload.remoteState !== "removido" && (
@@ -96,6 +98,11 @@ export function UploadCard({ upload, channel, title }: {
               Studio
             </Button>
           </>
+        )}
+        {upload.state === "enviado" && title !== undefined && (
+          <IconButton label={`Excluir ${title} daqui`} onClick={() => void deleteVideo(upload.videoId)}>
+            <Trash2 size={16} />
+          </IconButton>
         )}
       </div>
       {canceling && (

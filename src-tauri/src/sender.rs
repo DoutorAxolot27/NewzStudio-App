@@ -51,6 +51,8 @@ struct Control {
     active: Option<i64>,
     stop: Option<Stop>,
     woken: bool,
+    /// Envios em que a pessoa pediu para tentar algo de novo, sem esperar a vez.
+    hurry: Vec<i64>,
 }
 
 pub struct Studio {
@@ -265,14 +267,19 @@ impl Studio {
         }
     }
 
-    pub fn retry_thumb(&self, id: i64) -> Result<()> {
+    /// Manda de novo a thumbnail e as playlists que não deram certo.
+    pub fn retry(&self, id: i64) -> Result<()> {
         let video = self.store.with(|db| {
             let job = uploads::job(db, id)?;
             if job.state == "enviado" && job.thumb == "falhou" {
                 uploads::set_thumb(db, id, "pendente", "")?;
             }
+            if job.state == "enviado" && job.playlists == "falhou" {
+                uploads::set_playlists(db, id, "pendente", "")?;
+            }
             Ok(job.video_id)
         })?;
+        self.control().hurry.push(id);
         self.changed(video);
         self.wake();
         Ok(())
@@ -302,11 +309,12 @@ impl Studio {
             while let Some(job) = self.claim() {
                 self.changed(job.video_id);
                 self.deliver(&job);
-                let idle = Control {
-                    woken: true,
-                    ..Control::default()
+                let late = {
+                    let mut control = self.control();
+                    control.active = None;
+                    control.woken = true;
+                    control.stop.take()
                 };
-                let late = std::mem::replace(&mut *self.control(), idle).stop;
                 if late == Some(Stop::Cancel) {
                     // O pedido pode ter chegado quando o envio já estava parando por outro motivo.
                     let _ = self.cancel(job.id);
@@ -604,8 +612,11 @@ impl Studio {
 
     // Depois do envio ----------------------------------------------------------------
 
-    /// Thumbnail, processamento, virada para público e validade das conexões.
+    /// Thumbnail, playlists, processamento, virada para público e validade das conexões.
     fn follow_up(&self, agenda: &mut Agenda) {
+        for id in std::mem::take(&mut self.control().hurry) {
+            agenda.items.remove(&id);
+        }
         let sent = self
             .store
             .with(|db| uploads::jobs(db, "state = 'enviado' AND remote_id IS NOT NULL AND remote_state NOT IN ('recusado', 'removido')"))
@@ -613,15 +624,18 @@ impl Studio {
         for job in sent {
             let ready_for_thumb = job.request.format != "short" || job.remote_state == "pronto";
             let thumb = job.thumb == "pendente" && ready_for_thumb;
-            if !thumb && !needs_check(&job, Utc::now()) {
+            let lists = job.playlists == "pendente";
+            if !thumb && !lists && !needs_check(&job, Utc::now()) {
                 continue;
             }
             // Um envio recém-terminado manda a thumbnail na hora e confere o vídeo um pouco depois.
-            if !agenda.due(job.id, if thumb { 0 } else { 10 }) {
+            if !agenda.due(job.id, if thumb || lists { 0 } else { 10 }) {
                 continue;
             }
             let settled = if thumb {
                 self.send_thumb(&job)
+            } else if lists {
+                self.add_to_playlists(&job)
             } else {
                 self.check(&job);
                 false
@@ -702,6 +716,54 @@ impl Studio {
         true
     }
 
+    /// Devolve se terminou. Repetir é seguro: quem já está em uma playlist não entra de novo.
+    fn add_to_playlists(&self, job: &Job) -> bool {
+        let Some(remote_id) = &job.remote_id else {
+            return true;
+        };
+        let mut problems = Vec::new();
+        for playlist in &job.request.playlists {
+            let added = self.access(&job.youtube_id).and_then(|access| {
+                self.google
+                    .add_to_playlist(&access, &playlist.id, remote_id)
+            });
+            match added {
+                Ok(()) => {}
+                Err(failure) if matches!(failure.kind, Kind::Offline | Kind::Busy) => return false,
+                // Um vídeo que acabou de chegar pode ainda não ser encontrado.
+                Err(failure) if failure.kind == Kind::Gone && !self.arrived_long_ago(job) => {
+                    return false;
+                }
+                Err(failure) => problems.push(format!("“{}”: {}", playlist.title, failure.message)),
+            }
+        }
+        let (state, error) = if problems.is_empty() {
+            ("ok", String::new())
+        } else {
+            (
+                "falhou",
+                format!(
+                    "O vídeo foi enviado, mas não entrou em {}",
+                    problems.join(" ")
+                ),
+            )
+        };
+        let _ = self
+            .store
+            .with(|db| uploads::set_playlists(db, job.id, state, &error));
+        true
+    }
+
+    /// Logo depois do envio, o vídeo pode ainda não aparecer nas consultas.
+    fn arrived_long_ago(&self, job: &Job) -> bool {
+        job.finished_at
+            .as_deref()
+            .and_then(|at| DateTime::parse_from_rfc3339(at).ok())
+            .is_some_and(|at| {
+                Utc::now() - at.to_utc() > TimeDelta::from_std(self.pace * 600).unwrap_or_default()
+            })
+    }
+
     /// Pergunta como o vídeo está no YouTube.
     fn check(&self, job: &Job) {
         let Some(remote_id) = &job.remote_id else {
@@ -715,16 +777,7 @@ impl Studio {
                 let _ = self.store.with(|db| uploads::record(db, job.id, &remote));
             }
             Ok(None) => {
-                // Logo depois do envio, o vídeo pode ainda não aparecer nas consultas.
-                let settled = job
-                    .finished_at
-                    .as_deref()
-                    .and_then(|at| DateTime::parse_from_rfc3339(at).ok())
-                    .is_some_and(|at| {
-                        Utc::now() - at.to_utc()
-                            > TimeDelta::from_std(self.pace * 600).unwrap_or_default()
-                    });
-                if settled {
+                if self.arrived_long_ago(job) {
                     let _ = self.store.with(|db| uploads::set_removed(db, job.id));
                 }
             }

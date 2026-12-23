@@ -1,7 +1,7 @@
 //! Validações de entrada. O frontend também limita os campos, mas quem decide é o backend.
 
 use crate::error::{AppError, Result};
-use chrono::{DateTime, NaiveDate, SecondsFormat, Utc};
+use chrono::{DateTime, NaiveDate, NaiveTime, SecondsFormat, Utc};
 use serde::{Deserialize, Deserializer};
 
 pub const STAGES: [&str; 8] = [
@@ -26,6 +26,8 @@ pub const TITLE_MAX: usize = 100;
 pub const DESCRIPTION_MAX: usize = 5_000;
 const TAG_MAX: usize = 100;
 const TAGS_TOTAL_MAX: usize = 500;
+/// Cada playlist gasta da cota diária do projeto no Google.
+const PLAYLISTS_MAX: usize = 10;
 
 /// Nome de uma linha: sem espaços nas pontas, sem quebras e com tamanho limitado.
 pub fn name(value: &str, label: &str, max: usize) -> Result<String> {
@@ -84,6 +86,36 @@ pub fn day(value: &str) -> Result<String> {
     NaiveDate::parse_from_str(value, "%Y-%m-%d")
         .map(|d| d.format("%Y-%m-%d").to_string())
         .map_err(|_| AppError::invalid("Data inválida."))
+}
+
+/// Hora de parede, como "18:00".
+pub fn time(value: &str) -> Result<String> {
+    NaiveTime::parse_from_str(value, "%H:%M")
+        .map(|time| time.format("%H:%M").to_string())
+        .map_err(|_| AppError::invalid("Horário inválido."))
+}
+
+/// Identificadores de playlists, como o YouTube os escreve.
+pub fn playlists(values: &[String]) -> Result<Vec<String>> {
+    let mut out: Vec<String> = Vec::new();
+    for id in values {
+        let valid = (2..=64).contains(&id.len())
+            && id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b));
+        if !valid {
+            return Err(AppError::invalid("Playlist inválida."));
+        }
+        if !out.contains(id) {
+            out.push(id.clone());
+        }
+    }
+    if out.len() > PLAYLISTS_MAX {
+        return Err(AppError::invalid(format!(
+            "Escolha até {PLAYLISTS_MAX} playlists por vídeo."
+        )));
+    }
+    Ok(out)
 }
 
 pub fn time_zone(value: &str) -> Result<String> {
@@ -168,6 +200,20 @@ mod tests {
         assert!(utc("2026-13-01T00:00:00Z").is_err());
         assert!(day("2026-02-30").is_err());
         assert_eq!(day("2028-02-29").unwrap(), "2028-02-29");
+    }
+
+    #[test]
+    fn times_and_playlists() {
+        assert_eq!(time("08:05").unwrap(), "08:05");
+        for bad in ["", "24:00", "18:60", "18h", "18:00:00"] {
+            assert!(time(bad).is_err(), "{bad}");
+        }
+        assert_eq!(playlists(&list(&["PL_a-1", "PL_a-1"])).unwrap(), ["PL_a-1"]);
+        for bad in ["", "a", "PL 1", "PL&x=1", &"x".repeat(65)] {
+            assert!(playlists(&list(&[bad])).is_err(), "{bad}");
+        }
+        let many: Vec<String> = (0..11).map(|i| format!("PL{i}")).collect();
+        assert!(playlists(&many).is_err());
     }
 
     #[test]

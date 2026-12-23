@@ -20,6 +20,8 @@ src-tauri/
   migrations/           SQL, uma por versão do banco
   src/validate.rs       regras de entrada
   src/{channels,projects,videos,tasks,templates,settings}.rs
+  src/presets.rs        padrão do canal e como ele chega aos vídeos
+  src/playlists.rs      playlists do canal, como o YouTube informou da última vez
   src/files.rs          vídeo e thumbnail no computador; só o caminho é guardado
   src/uploads.rs        envios no banco e o que pode mudar em cada estado
   src/sender.rs         linha de trabalho que envia, retoma e acompanha
@@ -44,7 +46,10 @@ e2e/                    controla o .exe real com dados temporários e um Google 
 - A janela só fecha depois de gravar tudo (`useSafeClose`). Texto novo que salva sozinho usa o mesmo salvamento automático, para entrar nessa conta.
 - `reorder` em `actions.ts` e `move_to` em `videos.rs` precisam dar o mesmo resultado. Mude os dois e seus testes juntos.
 - Tabela nova entra em `TABLES` (`transfer.rs`) para ser exportada, ou em `LOCAL` se guardar caminhos, conexões ou envios. Regra nova em `validate.rs` vale também em `check`, no mesmo arquivo.
-- A contagem de tags também existe nos dois lados (`text.ts` e `validate.rs`).
+- A contagem de tags também existe nos dois lados (`text.ts` e `validate.rs`), e o jeito de vestir o título também (`dressTitle` em `publish.ts` e `retitle` em `presets.rs`).
+- Um vídeo excluído fica em `videos` com `deleted_at`. Toda consulta de vídeos em uso precisa de `deleted_at IS NULL`.
+- Mudar o padrão do canal nunca troca o que a pessoa escreveu: só o que ainda está igual ao padrão anterior.
+- `youtube.force-ssl` só é pedido a quem marca as playlists. Quem não quer continua com as duas permissões de sempre.
 - Todo texto de tela é em português do Brasil.
 - O aplicativo é para qualquer pessoa: nada de canais, nomes, contas ou caminhos de alguém no código, nos testes ou no banco inicial. Só o crédito à EMGN, ao EMGN Studio e à APSO Studio pode aparecer. Nos testes, use canais inventados.
 - A tela não recebe caminhos completos, a não ser o da prévia, e nunca os mostra.
@@ -56,6 +61,7 @@ e2e/                    controla o .exe real com dados temporários e um Google 
 - Não envie vídeos reais em testes sem autorização específica.
 - Ao enviar ao YouTube, informe sempre `privacyStatus`: sem ele, o vídeo sai público.
 - Para distribuir, use `npm run app` ou `npm run instalador`, nunca `tauri build` direto.
+- Ao testar o instalador em silêncio (`/S`), passe caminhos só com `\`. Ele procura `/R` (abrir ao terminar) na linha inteira, e um caminho como `.../release/...` abre o aplicativo com os dados reais de quem testa.
 
 ## Antes de entregar
 

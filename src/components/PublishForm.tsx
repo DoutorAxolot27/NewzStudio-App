@@ -6,24 +6,27 @@ import { api } from "../lib/api";
 import { DEFAULT_TIME, dayOf, timeOf, toInstant } from "../lib/dates";
 import { useAutosave, useNow, useTimeZone, useToday } from "../lib/hooks";
 import {
-  CATEGORIES,
-  LANGUAGES,
   VISIBILITIES,
   formatDuration,
   formatSize,
   isOpen,
-  isShort,
   isThere,
   missing,
+  nextSlots,
+  presetFormat,
+  presetOf,
+  slotLabel,
   tellMissing,
   visibilityLabel,
   when,
 } from "../lib/publish";
 import { isDelivered } from "../lib/stages";
-import { connect, toast, useStore } from "../lib/store";
+import { connect, editPreset, toast, useStore } from "../lib/store";
 import { DESCRIPTION_MAX, parseTags, tagsError, tagsLength, templateText } from "../lib/text";
 import type { Channel, FileKind, Upload, Video, VideoPatch } from "../lib/types";
+import { EndScreen } from "./EndScreen";
 import { UploadCard } from "./UploadCard";
+import { CategoryField, LanguageField, PlaylistField } from "./fields";
 import { Badge, Button, Field, IconButton, Modal, ModalHeader, Segmented, useClose } from "./ui";
 
 export type Autosave = ReturnType<typeof useAutosave<VideoPatch>>;
@@ -59,6 +62,7 @@ export function PublishForm({ video, channel, upload, autosave, description, tag
   return (
     <div className="editor-pane publish">
       {upload && upload.state !== "cancelado" && <UploadCard upload={upload} channel={channel} />}
+      {upload && isThere(upload) && <EndScreen upload={upload} />}
       <fieldset disabled={locked} className="publish-fields">
         <Files video={video} locked={locked} />
         <Field
@@ -124,8 +128,17 @@ export function PublishForm({ video, channel, upload, autosave, description, tag
       <Schedule
         video={video}
         autosave={autosave}
+        locked={locked}
         disabled={upload !== undefined && (isOpen(upload) || (isThere(upload) && upload.visibility === "scheduled"))}
       />
+      <fieldset disabled={locked} className="publish-fields">
+        <PlaylistField channelId={video.channelId} value={video.playlists} onChange={(playlists) => save({ playlists })} />
+      </fieldset>
+      {!locked && (
+        <p className="field-hint">
+          Tela final e cards só existem no YouTube Studio. Depois do envio, aparece aqui um atalho para colocar.
+        </p>
+      )}
       <details className="more-options">
         <summary>Mais opções</summary>
         <fieldset disabled={locked} className="publish-fields">
@@ -133,21 +146,8 @@ export function PublishForm({ video, channel, upload, autosave, description, tag
             <textarea className="grow" rows={2} value={tags} onChange={(e) => onTags(e.target.value)} />
           </Field>
           <div className="form-row">
-            <Field label="Categoria">
-              <select value={video.category} onChange={(e) => save({ category: e.target.value })}>
-                {CATEGORIES.map((c) => (
-                  <option key={c.id} value={c.id}>{c.label}</option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Idioma do vídeo">
-              <select value={video.language} onChange={(e) => save({ language: e.target.value })}>
-                {!LANGUAGES.some((l) => l.id === video.language) && <option value={video.language}>{video.language}</option>}
-                {LANGUAGES.map((l) => (
-                  <option key={l.id} value={l.id}>{l.label}</option>
-                ))}
-              </select>
-            </Field>
+            <CategoryField value={video.category} onChange={(category) => save({ category })} />
+            <LanguageField value={video.language} onChange={(language) => save({ language })} />
           </div>
         </fieldset>
       </details>
@@ -187,16 +187,20 @@ function SendBody({ id, channel }: { id: number; channel: Channel | undefined })
   const close = useClose();
   const video = useStore((s) => s.videos.find((v) => v.id === id));
   const connection = useStore((s) => s.connections.find((c) => c.channelId === channel?.id));
+  const known = useStore((s) => s.playlists);
   const today = useToday();
   const timeZone = useTimeZone();
   const [busy, setBusy] = useState(false);
   if (!video?.file || !connection) return null;
   const visible = VISIBILITIES.find((v) => v.id === video.visibility)!;
-  const { title, channelId, visibility, scheduledAt, file } = video;
+  const { title, channelId, visibility, scheduledAt, madeForKids, playlists, file } = video;
+  const lists = known.filter((p) => p.channelId === channelId && playlists.includes(p.id)).map((p) => p.title);
 
   const send = async () => {
     setBusy(true);
-    const accepted = await createUpload(id, { title, channelId, visibility, scheduledAt, file: file.name });
+    const accepted = await createUpload(id, {
+      title, channelId, visibility, scheduledAt, madeForKids, playlists, file: file.name,
+    });
     setBusy(false);
     if (accepted) close();
   };
@@ -222,6 +226,15 @@ function SendBody({ id, channel }: { id: number; channel: Channel | undefined })
               : visible.hint}
           </span>
         </dd>
+        {/* Pode ter vindo do padrão do canal: quem envia precisa ver a resposta. */}
+        <dt>Crianças</dt>
+        <dd>{madeForKids ? "Feito para crianças" : "Não é feito para crianças"}</dd>
+        {playlists.length > 0 && (
+          <>
+            <dt>Playlists</dt>
+            <dd>{lists.join(", ") || "Nenhuma das marcadas está mais no canal"}</dd>
+          </>
+        )}
       </dl>
       {visibility === "public" && (
         <p className="notice">Qualquer pessoa vai poder ver este vídeo, e quem é inscrito pode ser avisado.</p>
@@ -264,18 +277,8 @@ function usePreview(video: Video, kind: FileKind): string | null {
 function Files({ video, locked }: { video: Video; locked: boolean }) {
   const source = usePreview(video, "video");
   const thumb = usePreview(video, "thumb");
-  const [facts, setFacts] = useState<{ source: string; text: string; long: boolean } | null>(null);
   const [broken, setBroken] = useState("");
-
-  const measure = ({ videoWidth, videoHeight, duration }: HTMLVideoElement) => {
-    if (!Number.isFinite(duration)) return;
-    const short = isShort(videoWidth, videoHeight, duration);
-    setFacts({ source: source!, text: `${short ? "Short, " : ""}${formatDuration(duration)}`, long: duration > 15 * 60 });
-    // A thumbnail de um Short só é aceita depois do processamento, então o envio precisa saber.
-    const format = short ? "short" : "video";
-    if (!locked && video.format !== "live" && video.format !== format) void updateVideo(video.id, { format });
-  };
-  const known = facts?.source === source ? facts : null;
+  const shape = video.file?.shape;
 
   if (!video.file) {
     return (
@@ -299,7 +302,6 @@ function Files({ video, locked }: { video: Video; locked: boolean }) {
               preload="metadata"
               controlsList="nodownload noplaybackrate noremoteplayback"
               disablePictureInPicture
-              onLoadedMetadata={(e) => measure(e.currentTarget)}
               onError={() => setBroken(source)}
             />
           ) : (
@@ -308,9 +310,9 @@ function Files({ video, locked }: { video: Video; locked: boolean }) {
         </div>
         <p className="file-name" title={video.file.name}>{video.file.name}</p>
         <p className="muted small">
-          {[known?.text, formatSize(video.file.size)].filter(Boolean).join(", ")}
+          {[shape?.short && "Short", shape && formatDuration(shape.seconds), formatSize(video.file.size)].filter(Boolean).join(", ")}
         </p>
-        {known?.long && (
+        {shape && shape.seconds > 15 * 60 && (
           <p className="muted small">Com mais de 15 minutos, o canal precisa ter o telefone confirmado no YouTube.</p>
         )}
         {!locked && <Button kind="ghost" onClick={() => void attachFile(video.id, "video")}>Trocar vídeo</Button>}
@@ -341,7 +343,15 @@ function Files({ video, locked }: { video: Video; locked: boolean }) {
   );
 }
 
-function Schedule({ video, autosave, disabled }: { video: Video; autosave: Autosave; disabled: boolean }) {
+function Schedule({ video, autosave, locked, disabled }: {
+  video: Video;
+  autosave: Autosave;
+  locked: boolean;
+  disabled: boolean;
+}) {
+  const videos = useStore((s) => s.videos);
+  const presets = useStore((s) => s.presets);
+  const today = useToday();
   const timeZone = useTimeZone();
   const now = useNow();
   const savedDay = video.scheduledAt ? dayOf(video.scheduledAt, timeZone) : "";
@@ -365,11 +375,46 @@ function Schedule({ video, autosave, disabled }: { video: Video; autosave: Autos
   // Só esquece o que foi digitado depois de gravar: até lá, o outro campo ainda depende dele.
   const settle = () => void autosave.flush().then(() => setTyping({}));
 
+  const times = presetOf(presets, video.channelId, video.format)?.times ?? [];
+  const taken = videos.flatMap((v) => (v.id !== video.id && v.channelId === video.channelId && v.scheduledAt ? [v.scheduledAt] : []));
+  const pick = (scheduledAt: string) => {
+    autosave.discard("scheduledAt");
+    setTyping({});
+    void updateVideo(video.id, { visibility: "scheduled", scheduledAt });
+  };
+
   const real = video.visibility === "scheduled";
   const late = video.scheduledAt && !isDelivered(video.stage) && new Date(video.scheduledAt) < now;
 
   return (
     <fieldset className="schedule" disabled={disabled}>
+      {!locked && (
+        <div className="field" role="group" aria-label="Agendar para">
+          <div className="field-top">
+            <span className="field-label">Agendar para</span>
+            <button
+              type="button"
+              className="link small"
+              onClick={() => editPreset({ channelId: video.channelId, format: presetFormat(video.format) })}
+            >
+              {times.length ? "Mudar horários" : "Escolher meus horários"}
+            </button>
+          </div>
+          <div className="slots">
+            {nextSlots(times, taken, now, timeZone).map((slot) => (
+              <button
+                key={slot}
+                type="button"
+                className="btn slot"
+                aria-pressed={real && video.scheduledAt === slot}
+                onClick={() => pick(slot)}
+              >
+                {slotLabel(slot, today, timeZone)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="schedule-fields">
         <Field label="Dia" error={late ? "Essa data já passou." : null}>
           <input

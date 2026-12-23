@@ -263,6 +263,11 @@
 .intake h2 { font-size: 21px; font-weight: 750; letter-spacing: -0.02em; }
 .intake .channel-picker label { background: color-mix(in srgb, var(--surface) 70%, transparent); }
 .intake .channel-picker label:has(:checked) { background: var(--surface); }
+.intake-preset { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-top: 14px; border-top: 1px solid color-mix(in oklab, var(--ch) 30%, transparent); font-size: 13px; }
+
+.kinds { margin-top: 24px; }
+.kinds + .queue { margin-top: 18px; }
+.none { margin-top: 20px; }
 
 .queue { margin-top: 28px; }
 .queue > h2 { margin-bottom: 8px; }
@@ -291,6 +296,9 @@
 .upload:is(.pausado, .falhou) .bar::after { filter: saturate(0.35); }
 .waiting-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 58px; padding: 9px 16px; transition: background-color 120ms; }
 .waiting-row:hover { background: var(--hover); }
+.waiting-item { display: flex; align-items: center; padding-right: 12px; }
+.waiting-kind { display: inline-flex; align-items: center; gap: 8px; flex: none; font-size: 13px; color: var(--muted); }
+.waiting-kind .tag { margin: 0; padding: 1px 7px; color: var(--text); }
 .waiting-text { display: grid; flex: 1; min-width: 0; }
 .waiting-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .waiting-state { display: inline-flex; align-items: center; gap: 5px; flex: none; font-size: 13px; font-weight: 600; color: var(--muted); }
@@ -338,18 +346,25 @@
 .editor-header select.quiet { width: auto; border-color: transparent; background: none; font-weight: 650; }
 .save-note { margin-left: auto; margin-right: 6px; font-size: 12.5px; color: var(--muted); }
 .save-note.error { color: var(--danger); font-weight: 600; }
-.editor-title { padding: 0 14px 0 14px; background: color-mix(in oklab, var(--ch) 14%, var(--bg)); }
-.editor-title textarea { field-sizing: content; padding: 4px 10px; border-color: transparent; background: none; font-size: 23px; font-weight: 750; line-height: 1.2; letter-spacing: -0.02em; }
-.editor-title small { padding-left: 11px; font-size: 12.5px; }
+.editor-title { display: grid; gap: 12px; padding: 0 24px 18px; background: color-mix(in oklab, var(--ch) 14%, var(--bg)); }
+.editor-title textarea { field-sizing: content; padding: 8px 12px; font-size: 20px; font-weight: 700; line-height: 1.25; letter-spacing: -0.015em; }
+.editor-title textarea:read-only { padding-inline: 0; border-color: transparent !important; background: none; box-shadow: none; }
+.editor-title .field-label, .editor-title .field-hint { color: color-mix(in oklab, var(--text) 78%, transparent); }
+.editor-kind { display: flex; align-items: center; gap: 12px; }
+.editor-kind .btn { margin-left: auto; }
+.editor-kind .segmented { background: color-mix(in oklab, var(--ch) 12%, var(--sunken)); }
+.clash { font-weight: 600; }
+.end-screen { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.end-screen p span { display: block; }
 
-.stepper { display: flex; padding: 14px 24px 16px; background: color-mix(in oklab, var(--ch) 14%, var(--bg)); }
+.stepper { display: flex; padding: 0 24px 16px; background: color-mix(in oklab, var(--ch) 14%, var(--bg)); }
 .stepper li { flex: 1; }
 .stepper button { width: 100%; padding: 8px 0 0; border-top: 4px solid color-mix(in oklab, var(--ch) 30%, var(--line)); font-size: 12px; font-weight: 600; color: var(--muted); transition: border-color 160ms, color 120ms; }
 .stepper .past button, .stepper button[aria-current] { border-color: var(--ch); }
 .stepper button[aria-current] { color: var(--text); font-weight: 750; }
 .stepper button:hover { color: var(--text); }
 
-.editor-facts { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 16px; padding: 18px 24px 0; }
+.editor-facts { padding: 18px 24px 0; }
 .tabs { padding: 20px 24px 0; }
 .tabs .segmented { display: flex; }
 .tabs .segmented label { flex: 1; }
@@ -361,7 +376,9 @@
 .publish .segmented { justify-self: start; }
 .publish fieldset:disabled { opacity: 0.72; }
 .publish > .upload { padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
-.schedule { display: grid; gap: 6px; }
+.schedule { display: grid; gap: 10px; }
+.slots { display: flex; flex-wrap: wrap; gap: 6px; }
+.slot[aria-pressed="true"] { border-color: transparent; background: var(--fill); color: var(--on-fill); }
 .schedule-fields { display: grid; grid-template-columns: 170px 110px 30px; gap: 8px; }
 .schedule .icon-btn { margin-top: 25px; }
 .files { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; align-items: start; }

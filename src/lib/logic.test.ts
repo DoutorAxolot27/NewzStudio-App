@@ -22,7 +22,7 @@ const video = (id: number, over: Partial<Video> = {}): Video => ({
   description: "",
   tags: [],
   language: "pt-BR",
-  category: "22", visibility: "private", madeForKids: null, synthetic: false, file: null, thumb: null,
+  category: "22", visibility: "private", madeForKids: null, synthetic: false, playlists: [], file: null, thumb: null,
   createdAt: "2026-12-01T00:00:00Z",
   updatedAt: "2026-12-01T00:00:00Z",
   ...over,

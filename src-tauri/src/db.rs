@@ -12,6 +12,7 @@ use std::time::Duration;
 const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0001_inicial.sql"),
     include_str!("../migrations/0002_publicar.sql"),
+    include_str!("../migrations/0003_padroes_playlists_lixeira.sql"),
 ];
 
 pub const VERSION: usize = MIGRATIONS.len();

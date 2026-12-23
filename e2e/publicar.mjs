@@ -205,6 +205,20 @@ await step("vídeo em pé e curto vira Short sozinho", async () => {
   await page.locator(".waiting-row", { hasText: "curtinho" }).getByText("Falta responder se é para crianças").waitFor();
 });
 
+await step("as abas separam Shorts de vídeos longos", async () => {
+  const short = page.locator(".waiting-row", { hasText: "curtinho" });
+  const long = page.locator(".upload", { hasText: "Minha viagem" });
+  await short.getByText("0:02").waitFor();
+  await page.getByRole("radio", { name: "Shorts (1)" }).click();
+  await long.waitFor({ state: "detached" });
+  assert.equal(await short.count(), 1);
+  await page.getByRole("radio", { name: "Vídeos longos (1)" }).click();
+  await long.waitFor();
+  assert.equal(await short.count(), 0);
+  await page.getByRole("radio", { name: "Todos (2)" }).click();
+  await short.waitFor();
+});
+
 let big;
 await step("mostra o andamento, pausa e continua de onde parou", async () => {
   const path = film("grande.mp4", 48);
@@ -376,6 +390,128 @@ await step("acesso cancelado com o aplicativo fechado: percebe ao abrir", async 
   await page.locator(".waiting-row", { hasText: "amanhã" }).getByText("Conferir e enviar").waitFor();
 });
 
+const video = (title) => one("SELECT v.*, d.* FROM videos v JOIN drafts d ON d.video_id = v.id WHERE v.title = ?", title);
+
+await step("o padrão do canal vale para os vídeos novos e os que esperam", async () => {
+  await page.locator(".intake").getByRole("button", { name: "Padrão do canal" }).click();
+  const dialog = page.getByRole("dialog", { name: "Padrão do canal" });
+  await dialog.getByLabel("Começo do título").fill("AULA |");
+  await dialog.getByText("AULA | Nome do vídeo").waitFor();
+  await dialog.getByLabel("Descrição").fill("Inscreva-se!");
+  await dialog.getByRole("button", { name: "Horário", exact: true }).click();
+  await dialog.getByLabel("Horário 1", { exact: true }).fill("09:30");
+  await dialog.getByRole("group", { name: /crianças/ }).getByRole("radio", { name: "Não", exact: true }).click();
+  await dialog.getByRole("radio", { name: "Short", exact: true }).click();
+  await dialog.getByLabel("Fim do título").fill("#shorts");
+  await dialog.getByRole("button", { name: "Salvar padrão" }).click();
+  await noDialogs();
+  await page.locator(".waiting-row", { hasText: "AULA | amanhã" }).waitFor();
+  await page.locator(".waiting-row", { hasText: "curtinho #shorts" }).waitFor();
+  assert.equal(video("AULA | amanhã").description, "Inscreva-se!");
+  // O que já foi enviado não muda.
+  assert.equal(one("SELECT count(*) n FROM videos WHERE title LIKE '%Minha viagem%' AND title NOT LIKE 'AULA%'").n, 1);
+  await button("Escolher vídeo").click();
+  await pick(film("novo.mp4"));
+  await page.getByText("Tudo pronto para enviar.").waitFor();
+  assert.equal(await page.getByRole("textbox", { name: "Título" }).inputValue(), "AULA | novo");
+  assert.equal(await page.getByRole("textbox", { name: "Descrição" }).inputValue(), "Inscreva-se!");
+});
+
+await step("trocar para Short troca o padrão e avisa que o arquivo está deitado", async () => {
+  const title = page.getByRole("textbox", { name: "Título" });
+  await page.getByRole("textbox", { name: "Descrição" }).fill("Escrita à mão");
+  await editor().getByRole("radio", { name: "Short", exact: true }).click();
+  await eventually(async () => assert.equal(await title.inputValue(), "novo #shorts"));
+  await editor().getByText(/Este arquivo está deitado/).waitFor();
+  await editor().getByRole("radio", { name: "Vídeo longo", exact: true }).click();
+  await eventually(async () => assert.equal(await title.inputValue(), "AULA | novo"));
+  await eventually(() => assert.equal(video("AULA | novo").description, "Escrita à mão"));
+  assert.equal(await page.getByRole("textbox", { name: "Descrição" }).inputValue(), "Escrita à mão");
+});
+
+await step("um clique agenda no horário de costume, sem repetir o de outro vídeo", async () => {
+  const slots = pane().locator(".slot");
+  assert.equal(await slots.count(), 4);
+  const first = await slots.first().innerText();
+  assert.match(first, / 09:30$/);
+  await slots.first().click();
+  await pane().locator('.slot[aria-pressed="true"]').waitFor();
+  await eventually(() => assert.equal(video("AULA | novo").visibility, "scheduled"));
+  assert.equal(new Date(video("AULA | novo").scheduled_at_utc).getHours(), 9);
+  await closeEditor();
+  await page.locator(".waiting-row", { hasText: "AULA | amanhã" }).click();
+  assert.notEqual(await slots.first().innerText(), first);
+  await closeEditor();
+});
+
+await step("playlists: pede a permissão a quem quer usar e coloca o vídeo nelas", async () => {
+  await page.locator(".waiting-row", { hasText: "AULA | amanhã" }).click();
+  const lists = pane().getByRole("group", { name: "Playlists" });
+  await lists.getByRole("button", { name: "Permitir playlists" }).click();
+  assert.equal(await page.getByRole("checkbox", { name: /Também colocar os vídeos em playlists/ }).isChecked(), true);
+  assert.ok(!world.asked.includes("force-ssl"), "pediu a permissão ampla sem ninguém querer");
+  await button("Abrir a página do Google").click();
+  await lists.getByRole("checkbox", { name: "Aulas" }).check();
+  await lists.getByRole("checkbox", { name: "Viagens" }).check();
+  assert.ok(world.asked.includes("force-ssl"));
+  world.refusePlaylist = [403, "playlistItemsNotAccessible"];
+  await button("Enviar").click();
+  await page.getByRole("dialog", { name: "Enviar ao YouTube" }).getByText("Aulas, Viagens").waitFor();
+  await page.getByRole("dialog", { name: "Enviar ao YouTube" }).getByRole("button", { name: "Voltar" }).click();
+  const id = await send();
+  await state(id, "enviado");
+  await editor().getByText(/mas não entrou em “Aulas”/).waitFor();
+  world.refusePlaylist = null;
+  await editor().getByRole("button", { name: "Repetir playlists" }).click();
+  await eventually(() => assert.equal(upload(id).playlists, "ok"));
+  assert.deepEqual(world.placed, [["PLaulas", upload(id).remote_id], ["PLviagens", upload(id).remote_id]]);
+  await editor().getByText(/mas não entrou em/).waitFor({ state: "detached" });
+});
+
+await step("explica a tela final e os cards depois do envio", async () => {
+  await editor().getByRole("button", { name: "Como colocar" }).click();
+  const dialog = page.getByRole("dialog", { name: "Tela final e cards" });
+  await dialog.getByText(/menos de 25 segundos/).waitFor();
+  await dialog.getByRole("button", { name: "Abrir no YouTube Studio" }).waitFor();
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "detached" });
+  await closeEditor();
+});
+
+await step("excluir vai para a lixeira, desfaz, recupera e só apaga de vez perguntando", async () => {
+  const row = page.locator(".waiting-row", { hasText: "AULA | novo" });
+  const gone = () => one("SELECT deleted_at d FROM videos WHERE title = 'AULA | novo'");
+  const remove = async () => {
+    await button("Excluir AULA | novo").click();
+    await row.waitFor({ state: "detached" });
+    await eventually(() => assert.ok(gone().d));
+  };
+  await remove();
+  await button("Desfazer").click();
+  await row.waitFor();
+  assert.equal(gone().d, null);
+  await remove();
+  await button("Lixeira").click();
+  await button("Recuperar AULA | novo").click();
+  await page.getByText("A lixeira está vazia").waitFor();
+  await page.keyboard.press("Escape");
+  await noDialogs();
+  await row.click();
+  // Volta inteiro: texto, arquivo e agendamento.
+  await page.getByText("Tudo pronto para enviar.").waitFor();
+  assert.equal(await page.getByRole("textbox", { name: "Descrição" }).inputValue(), "Escrita à mão");
+  await button("Excluir").click();
+  await noDialogs();
+  await button("Lixeira").click();
+  await button("Apagar AULA | novo de vez").click();
+  await page.locator(".confirm").getByRole("button", { name: "Apagar de vez" }).click();
+  await page.getByText("A lixeira está vazia").waitFor();
+  assert.equal(gone(), undefined);
+  assert.ok(existsSync(join(media, "novo.mp4")), "o arquivo da pessoa não pode ser apagado");
+  await page.keyboard.press("Escape");
+  await noDialogs();
+});
+
 /** Entradas deste teste no cofre do Windows. */
 const vault = () =>
   spawnSync("cmdkey", ["/list"], { encoding: "latin1" }).stdout.split(/\r?\n/).filter((line) => line.includes(basename(dir)));
@@ -411,7 +547,7 @@ await step("exportação não leva conexões, envios nem caminhos", async () => 
   await page.locator(".toast", { hasText: "Exportado" }).waitFor();
   const text = readFileSync(file, "utf8");
   const tables = Object.keys(JSON.parse(text).tables);
-  assert.deepEqual(tables.filter((t) => ["files", "connections", "uploads"].includes(t)), []);
+  assert.deepEqual(tables.filter((t) => ["files", "connections", "uploads", "playlists"].includes(t)), []);
   for (const secret of [...SECRETS, basename(media), "UC1"]) assert.ok(!text.includes(secret), secret);
 });
 

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { createVideo } from "../lib/actions";
 import { DEFAULT_TIME, toInstant } from "../lib/dates";
 import { useTimeZone } from "../lib/hooks";
+import { dressTitle, presetOf } from "../lib/publish";
 import { FORMATS, STAGES } from "../lib/stages";
 import { compose, go, openVideo, useStore, type VideoDefaults } from "../lib/store";
 import { TITLE_MAX } from "../lib/text";
@@ -23,6 +24,7 @@ function NewVideoForm({ defaults }: { defaults: VideoDefaults }) {
   const channels = useStore((s) => s.channels);
   const projects = useStore((s) => s.projects);
   const planning = useStore((s) => s.settings.planning);
+  const presets = useStore((s) => s.presets);
   const timeZone = useTimeZone();
   const [title, setTitle] = useState("");
   const [channelId, setChannelId] = useState(defaults.channelId ?? channels[0]?.id ?? 0);
@@ -49,6 +51,10 @@ function NewVideoForm({ defaults }: { defaults: VideoDefaults }) {
     );
   }
 
+  // Uma ideia só recebe o padrão quando vira vídeo.
+  const preset = stage === "ideia" ? undefined : presetOf(presets, channelId, format);
+  const dressed = preset && title.trim() ? dressTitle(title.trim(), preset) : title.trim();
+
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!title.trim() || busy) return;
@@ -69,7 +75,7 @@ function NewVideoForm({ defaults }: { defaults: VideoDefaults }) {
 
   return (
     <form className="form" onSubmit={submit}>
-      <Field label="Título" hint={`${title.length} de ${TITLE_MAX}`}>
+      <Field label="Título" hint={dressed !== title.trim() ? `Vai ficar “${dressed}”` : `${title.length} de ${TITLE_MAX}`}>
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
@@ -104,7 +110,12 @@ function NewVideoForm({ defaults }: { defaults: VideoDefaults }) {
           <input type="time" value={time} disabled={!day} onChange={(e) => setTime(e.target.value)} />
         </Field>
       </div>
-      {planning && <Segmented label="Formato" value={format} options={FORMATS} onChange={setFormat} />}
+      <Segmented
+        label="Tipo de vídeo"
+        value={format}
+        options={planning ? FORMATS : FORMATS.filter((f) => f.id !== "live")}
+        onChange={setFormat}
+      />
       <div className="form-actions">
         <Button onClick={close}>Cancelar</Button>
         <Button kind="primary" type="submit" disabled={!title.trim() || busy}>

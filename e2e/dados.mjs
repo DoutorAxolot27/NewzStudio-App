@@ -20,7 +20,7 @@ async function reopen(where = dir) {
   page = app.page;
 }
 
-const TABLES = ["google_profiles", "channels", "projects", "videos", "drafts", "tasks", "templates", "settings"];
+const TABLES = ["google_profiles", "channels", "projects", "videos", "drafts", "tasks", "templates", "presets", "settings"];
 /** Tudo o que está gravado, para comparar dois momentos ou dois aplicativos. */
 const dump = (read) => Object.fromEntries(TABLES.map((table) => [table, read(`SELECT * FROM ${table} ORDER BY 1`)]));
 const copies = (where = dir) => {
@@ -162,18 +162,21 @@ await step("restaurar a cópia traz de volta um vídeo apagado", async () => {
   problems.push(...app.problems);
   await app.close();
   rmSync(join(dir, "copias"), { recursive: true });
+  const db = new DatabaseSync(join(dir, "newzstudio.db"));
+  db.exec(`INSERT INTO presets SELECT id, 'short', 'AULA |', '', 'Inscreva-se!', '["a"]', '27', 'pt-BR', 'private', 0, '[]', '["09:30"]' FROM channels LIMIT 1`);
+  db.close();
   app = await launch(dir);
   page = app.page;
   await eventually(() => assert.equal(copies().length, 1));
   full = dump(query);
+  assert.equal(full.presets.length, 1);
 
   await page.keyboard.press("Control+k");
   await page.keyboard.type("mapa novo");
   await eventually(async () => assert.equal(await page.getByRole("option").count(), 1));
   await page.keyboard.press("Enter");
-  await button("Excluir vídeo").click();
-  await page.locator("dialog[open]").last().getByRole("button", { name: "Excluir" }).click();
-  await eventually(() => assert.equal(query("SELECT * FROM videos").length, 1));
+  await button("Excluir").click();
+  await eventually(() => assert.equal(query("SELECT * FROM videos WHERE deleted_at IS NULL").length, 1));
   await noDialogs();
 
   await go("Configurações");
@@ -188,14 +191,30 @@ await step("restaurar a cópia traz de volta um vídeo apagado", async () => {
 await step("dá para desfazer a restauração", async () => {
   await go("Configurações");
   await page.getByText("feita antes de uma troca").waitFor();
-  await page.locator(".copies li", { hasText: "feita antes" }).first().getByRole("button").click();
+  await page.locator(".copies li", { hasText: "feita antes" }).first().getByRole("button", { name: /^Restaurar/ }).click();
   await button("Restaurar").click();
   await toast("Cópia restaurada: 1 vídeo e 0 projetos.");
-  assert.equal(query("SELECT * FROM videos").length, 1);
-  await page.locator(".copies li", { hasText: "2 vídeos" }).first().getByRole("button").click();
+  assert.equal(query("SELECT * FROM videos WHERE deleted_at IS NULL").length, 1);
+  await page.locator(".copies li", { hasText: "2 vídeos" }).first().getByRole("button", { name: /^Restaurar/ }).click();
   await button("Restaurar").click();
   await eventually(() => assert.deepEqual(dump(query), full));
   assert.equal(query("PRAGMA integrity_check")[0].integrity_check, "ok");
+});
+
+await step("apaga uma cópia só depois de perguntar", async () => {
+  const before = copies();
+  const first = page.locator(".copies li").first().getByRole("button", { name: /^Apagar a cópia/ });
+  await first.click();
+  await page.locator(".confirm").getByRole("button", { name: "Cancelar" }).click();
+  await page.locator(".confirm").waitFor({ state: "detached" });
+  assert.deepEqual(copies(), before);
+  await first.click();
+  await button("Apagar cópia").click();
+  await eventually(() => assert.equal(copies().length, before.length - 1));
+  await eventually(async () => assert.equal(await page.locator(".copies li").count(), before.length - 1));
+  // Só a escolhida some; os dados em uso não mudam.
+  assert.ok(copies().every((name) => before.includes(name)));
+  assert.deepEqual(dump(query), full);
 });
 
 const exported = join(dir, "exportação do João.json");
@@ -206,7 +225,7 @@ await step("exporta para um arquivo e respeita o cancelar", async () => {
   fileDialog(app.child.pid, "Exportar dados", exported);
   await toast("Exportado em “exportação do João.json”.");
   const file = JSON.parse(readFileSync(exported, "utf8"));
-  assert.deepEqual([file.app, file.schema], ["NewzStudio", 2]);
+  assert.deepEqual([file.app, file.schema], ["NewzStudio", 3]);
   assert.deepEqual(file.tables, full);
 });
 
@@ -268,7 +287,7 @@ await step("banco estragado: a tela de erro oferece as cópias e recupera tudo",
   app = await launch(dir);
   page = app.page;
   await page.getByRole("heading", { name: "O NewzStudio não abriu seus dados" }).waitFor();
-  await page.locator(".copies li", { hasText: "2 vídeos" }).first().getByRole("button").click();
+  await page.locator(".copies li", { hasText: "2 vídeos" }).first().getByRole("button", { name: /^Restaurar/ }).click();
   await button("Restaurar").click();
   await page.locator(".sidebar").waitFor();
   await toast("Cópia restaurada: 2 vídeos");

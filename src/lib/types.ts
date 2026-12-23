@@ -47,10 +47,19 @@ export interface VideoInput {
   format: Format;
   scheduledAt: string | null;
 }
+export interface Shape {
+  width: number;
+  height: number;
+  seconds: number;
+  /** O YouTube trata como Short. */
+  short: boolean;
+}
 /** Um arquivo deste computador. O caminho não vem: só o nome. */
 export interface FileInfo {
   name: string;
   size: number;
+  /** `null` até o vídeo ser medido, e sempre nas thumbnails. */
+  shape: Shape | null;
 }
 export type FileKind = "video" | "thumb";
 export interface Video extends VideoInput {
@@ -66,6 +75,8 @@ export interface Video extends VideoInput {
   /** `null` enquanto ninguém respondeu. */
   madeForKids: boolean | null;
   synthetic: boolean;
+  /** Identificadores do YouTube. */
+  playlists: string[];
   file: FileInfo | null;
   thumb: FileInfo | null;
   createdAt: string;
@@ -75,6 +86,40 @@ export interface Video extends VideoInput {
 export type VideoPatch = Partial<
   Omit<Video, "id" | "stage" | "position" | "file" | "thumb" | "createdAt" | "updatedAt">
 >;
+
+/** Um vídeo na lixeira. */
+export interface Trashed {
+  id: number;
+  channelId: number;
+  title: string;
+  deletedAt: string;
+}
+
+/** O que os vídeos novos de um canal já trazem preenchido. */
+export interface PresetInput {
+  titleStart: string;
+  titleEnd: string;
+  description: string;
+  tags: string[];
+  category: string;
+  language: string;
+  visibility: Visibility;
+  /** `null` pergunta em cada vídeo. */
+  madeForKids: boolean | null;
+  playlists: string[];
+  /** Horários em que a pessoa costuma publicar, como “18:00”. */
+  times: string[];
+}
+export interface Preset extends PresetInput {
+  channelId: number;
+  format: "video" | "short";
+}
+
+export interface Playlist {
+  channelId: number;
+  id: string;
+  title: string;
+}
 
 export interface TaskInput {
   title: string;
@@ -115,6 +160,8 @@ export interface Connection {
   /** Imagem embutida, ou vazio. */
   avatar: string;
   status: "ok" | "expirada";
+  /** A pessoa também deixou mexer em playlists. */
+  playlists: boolean;
 }
 export interface GoogleState {
   /** Já dá para conectar canais. */
@@ -137,6 +184,8 @@ export interface Upload {
   remoteState: "" | "processando" | "pronto" | "recusado" | "removido";
   remotePrivacy: string;
   thumb: "" | "pendente" | "ok" | "falhou";
+  playlists: "" | "pendente" | "ok" | "falhou";
+  playlistsError: string;
   error: string;
   createdAt: string;
   finishedAt: string | null;
@@ -156,6 +205,8 @@ export interface Seen {
   channelId: number;
   visibility: Visibility;
   scheduledAt: string | null;
+  madeForKids: boolean | null;
+  playlists: string[];
   file: string;
 }
 export interface News {
@@ -184,6 +235,8 @@ export interface Snapshot {
   videos: Video[];
   tasks: Task[];
   templates: Template[];
+  presets: Preset[];
+  playlists: Playlist[];
   connections: Connection[];
   uploads: Upload[];
   google: GoogleState;
