@@ -28,4 +28,8 @@ Ele pede duas permissões do YouTube: uma para enviar os vídeos que você confi
 - [Termos de uso](TERMOS.md)
 - [Como conectar ao YouTube](CONECTAR-YOUTUBE.md)
 
-O NewzStudio é um projeto independente, sem ligação com o Google ou o YouTube.
+## Quem faz
+
+O NewzStudio faz parte do [Newz Creator](https://emgngroup.com/newz-creator/), do EMGN Studio, junto com o [NewzEditor](https://github.com/DoutorAxolot27/NewzEditor). A [EMGN](https://emgngroup.com/) também é a casa da [APSO Studio](https://emgngroup.com/apso/).
+
+Ele não tem ligação com o Google ou o YouTube.

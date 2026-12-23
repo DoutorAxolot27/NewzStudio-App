@@ -4,7 +4,7 @@ Versão 0.2 • Revisada • 22/12/2026
 ## Objetivo
 Aplicativo desktop, local-first e simples, para qualquer pessoa **enviar vídeos** aos próprios canais e organizar o que vem depois. O centro é: escolher o arquivo, conferir e enviar. Ideias, calendário e visão geral ajudam; roteiro, etapas de produção e projetos existem, mas ficam escondidos até a pessoa ligar em Configurações. Começa no Windows e no YouTube; outras plataformas, Mac e Linux vêm depois.
 
-O aplicativo distribuído nunca traz canais, nomes, contas, caminhos nem textos de quem o criou ou compilou. Quem abre encontra tudo vazio, e a interface não mostra caminhos completos de pastas.
+O aplicativo distribuído nunca traz canais, nomes, contas, caminhos nem textos de quem o criou ou compilou. A única exceção é o crédito à EMGN, ao EMGN Studio e à APSO Studio. Quem abre encontra tudo vazio, e a interface não mostra caminhos completos de pastas.
 
 ## Instruções ao agente
 Inspecione o repositório antes de alterar arquivos. Preserve funcionalidades existentes. Se vazio, inicialize Tauri 2 + React + TypeScript + Rust + SQLite. Use versões estáveis compatíveis e lockfiles. Documente pré-requisitos Windows (Rust, Node LTS, ferramentas C++ e WebView2), comandos de instalação, `npm run tauri dev`, `npm run tauri build`, testes e empacotamento. Não invente respostas da API nem simule sucesso real. Modo demo deve ser identificado. Não publique vídeos durante testes sem autorização específica.

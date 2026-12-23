@@ -46,7 +46,7 @@ e2e/                    controla o .exe real com dados temporários e um Google 
 - Tabela nova entra em `TABLES` (`transfer.rs`) para ser exportada, ou em `LOCAL` se guardar caminhos, conexões ou envios. Regra nova em `validate.rs` vale também em `check`, no mesmo arquivo.
 - A contagem de tags também existe nos dois lados (`text.ts` e `validate.rs`).
 - Todo texto de tela é em português do Brasil.
-- O aplicativo é para qualquer pessoa: nada de canais, nomes, contas ou caminhos de alguém no código, nos testes ou no banco inicial. Nos testes, use canais inventados.
+- O aplicativo é para qualquer pessoa: nada de canais, nomes, contas ou caminhos de alguém no código, nos testes ou no banco inicial. Só o crédito à EMGN, ao EMGN Studio e à APSO Studio pode aparecer. Nos testes, use canais inventados.
 - A tela não recebe caminhos completos, a não ser o da prévia, e nunca os mostra.
 - Simples por padrão: roteiro, etapas e projetos só aparecem com `settings.planning`.
 - Não invente dados, respostas da API nem sucesso.

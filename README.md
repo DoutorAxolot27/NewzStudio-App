@@ -69,3 +69,7 @@ Para distribuir, use sempre `npm run app` ou `npm run instalador`, e não `tauri
 O site do projeto é a pasta `docs`, publicada pelo GitHub Pages.
 
 Uma credencial própria pode ser embutida na compilação com `NEWZSTUDIO_GOOGLE_CLIENT_ID` e `NEWZSTUDIO_GOOGLE_CLIENT_SECRET`. Sem elas, o aplicativo pede a de quem usa.
+
+## Quem faz
+
+O NewzStudio faz parte do [Newz Creator](https://emgngroup.com/newz-creator/), do EMGN Studio, junto com o [NewzEditor](https://github.com/DoutorAxolot27/NewzEditor). A [EMGN](https://emgngroup.com/) também é a casa da [APSO Studio](https://emgngroup.com/apso/).

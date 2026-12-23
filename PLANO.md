@@ -23,6 +23,7 @@ Cada fase só começa quando a anterior passa em todos os testes.
 - [x] Instalador de Windows.
 - [ ] **Primeiro envio de verdade.** Até aqui, tudo foi testado contra um YouTube falso. Falta uma pessoa criar a credencial, conectar um canal e enviar um vídeo curto em privado.
 - [ ] **Credencial oficial do NewzStudio**, para ninguém precisar criar a sua. Exige um projeto no Google Cloud, um site com a política de privacidade e a verificação do Google.
+- [ ] **Crédito no aplicativo:** mostrar em Configurações que ele é do EMGN Studio, com o endereço emgngroup.com. Entra na próxima versão.
 - [ ] **Assinatura digital**, que é paga. Sem ela, o Windows mostra um aviso ao instalar.
 
 ## Várias plataformas
