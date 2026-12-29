@@ -233,32 +233,3 @@ export function nextSlots(times: string[], taken: string[], now: Date, timeZone:
   }
   return slots;
 }
-
-export interface Step {
-  title: string;
-  text: string;
-  done: boolean;
-}
-
-/** O caminho até o primeiro vídeo no ar. Some depois dele. */
-export function firstSteps(videos: Video[], uploads: Upload[], connections: Connection[]): Step[] {
-  const sent = uploads.some((u) => u.state === "enviado");
-  const queued = sent || uploads.some(isOpen);
-  return [
-    {
-      title: "Conecte o canal",
-      text: "Você entra na página do Google e escolhe o canal. Só precisa fazer isso uma vez.",
-      done: queued || connections.some((c) => c.status === "ok"),
-    },
-    {
-      title: "Escolha o vídeo",
-      text: "Solte o arquivo na janela ou procure no computador.",
-      done: queued || videos.some((v) => v.file),
-    },
-    {
-      title: "Confira e envie",
-      text: "Título, descrição e quem pode ver. Nada sai sem você confirmar.",
-      done: sent,
-    },
-  ];
-}

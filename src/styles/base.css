@@ -332,7 +332,7 @@ dialog.drawer > .modal-body { min-height: 100%; }
 .time { display: inline-flex; align-items: center; }
 .time input[type] { width: 104px; }
 .trash ul { display: grid; }
-.trash li { display: flex; align-items: center; gap: 12px; min-height: 54px; border-top: 1px solid var(--line); }
+.trash li { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 8px 0; border-top: 1px solid var(--line); }
 .trash > .btn { justify-self: start; }
 .confirm { display: grid; gap: 10px; padding: 22px; }
 .confirm h2 { font-size: 18px; }

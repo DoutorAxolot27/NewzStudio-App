@@ -118,6 +118,8 @@ pub struct Trashed {
     pub channel_id: i64,
     pub title: String,
     pub deleted_at: String,
+    /// O envio que chegou ao YouTube e continua lá: excluir aqui não apaga de lá.
+    pub upload_id: Option<i64>,
 }
 
 fn from_row(row: &Row) -> rusqlite::Result<Video> {
@@ -454,7 +456,11 @@ pub fn delete(db: &Connection, id: i64) -> Result<()> {
 /// O que ainda dá para trazer de volta, do mais recente para o mais antigo.
 pub fn trash(db: &Connection) -> Result<Vec<Trashed>> {
     let mut statement = db.prepare(&format!(
-        "SELECT id, channel_id, title, deleted_at FROM videos
+        "SELECT id, channel_id, title, deleted_at,
+                (SELECT max(u.id) FROM uploads u
+                 WHERE u.video_id = videos.id AND u.state = 'enviado' AND u.remote_id IS NOT NULL
+                   AND u.remote_state NOT IN ('recusado', 'removido'))
+         FROM videos
          WHERE deleted_at >= strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-{TRASH_DAYS} days')
          ORDER BY deleted_at DESC, id DESC"
     ))?;
@@ -464,6 +470,7 @@ pub fn trash(db: &Connection) -> Result<Vec<Trashed>> {
             channel_id: row.get(1)?,
             title: row.get(2)?,
             deleted_at: row.get(3)?,
+            upload_id: row.get(4)?,
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -668,6 +675,39 @@ pub mod tests {
         assert_eq!(list_all(&db).unwrap().len(), 2);
         empty_trash(&db).unwrap();
         assert_eq!(list_all(&db).unwrap(), list(&db).unwrap());
+    }
+
+    #[test]
+    fn the_trash_knows_what_is_still_on_youtube() {
+        let mut db = memory();
+        let ids: Vec<i64> = ["lá", "saiu de lá", "nunca foi"]
+            .iter()
+            .map(|t| create(&mut db, input(1, t)).unwrap().id)
+            .collect();
+        for (video, remote) in [(ids[0], "pronto"), (ids[1], "removido")] {
+            db.execute(
+                "INSERT INTO uploads (video_id, youtube_id, request_json, state, total, remote_id, remote_state)
+                 VALUES (?1, 'UC1', '{}', 'enviado', 1, 'x', ?2)",
+                params![video, remote],
+            )
+            .unwrap();
+        }
+        for id in &ids {
+            delete(&db, *id).unwrap();
+        }
+        let online: Vec<(String, bool)> = trash(&db)
+            .unwrap()
+            .into_iter()
+            .map(|v| (v.title, v.upload_id.is_some()))
+            .collect();
+        assert_eq!(
+            online,
+            [
+                ("nunca foi".into(), false),
+                ("saiu de lá".into(), false),
+                ("lá".into(), true)
+            ]
+        );
     }
 
     #[test]

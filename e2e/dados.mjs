@@ -31,11 +31,11 @@ const copies = (where = dir) => {
 const go = (name) => page.locator(".sidebar").getByRole("button", { name }).click();
 const button = (name) => page.getByRole("button", { name, exact: true });
 const noDialogs = () => page.waitForFunction(() => document.querySelector("dialog[open]") === null);
-const toast = (text) => page.locator(".toast", { hasText: text }).waitFor();
+const toast = (text, timeout) => page.locator(".toast", { hasText: text }).waitFor({ timeout });
 const fits = () =>
   page.evaluate(() =>
     [document.documentElement, document.querySelector(".stage")].every((e) => e.scrollWidth <= e.clientWidth) &&
-    [...document.querySelectorAll(".btn, h1, h2, .first-steps li")].every((e) => e.scrollWidth <= e.clientWidth + 1));
+    [...document.querySelectorAll(".btn, h1, h2, .drop")].every((e) => e.scrollWidth <= e.clientWidth + 1));
 
 await seed(dir, page, false);
 await step("faz a cópia do dia ao abrir, uma vez só", async () => {
@@ -46,9 +46,8 @@ await step("faz a cópia do dia ao abrir, uma vez só", async () => {
   assert.match(copies()[0], /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\dZ-diaria\.db$/);
 });
 
-await step("mostra os primeiros passos em uma janela pequena", async () => {
-  assert.equal(await page.locator(".first-steps li").count(), 3);
-  assert.equal(await page.locator(".first-steps li.done").count(), 0);
+await step("avisa que o canal não está conectado em uma janela pequena", async () => {
+  await page.getByText("“Jogos” ainda não está conectado ao YouTube.").waitFor();
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setDeviceMetricsOverride", { width: 960, height: 620, deviceScaleFactor: 1, mobile: false });
   await page.waitForTimeout(200);
@@ -331,7 +330,8 @@ await step("se não der para salvar, avisa em vez de fechar", async () => {
   await typeIdea("Não pode sumir");
   const unlock = lock();
   askToClose();
-  await toast("Não deu para salvar tudo");
+  // O aplicativo tenta por até 8 segundos antes de avisar.
+  await toast("Não deu para salvar tudo", 15_000);
   assert.equal(app.child.exitCode, null, "fechou sem salvar");
   assert.equal(await page.getByRole("textbox", { name: "Anotações", exact: true }).inputValue(), "Não pode sumir");
   unlock();

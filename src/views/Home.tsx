@@ -14,15 +14,14 @@ import type { Channel, Video } from "../lib/types";
 export function Home() {
   const today = useToday();
   const count = useStore((s) => s.videos.length);
+  const channels = useStore((s) => s.channels.length);
   const planning = useStore((s) => s.settings.planning);
-  const title = formatDay(today, { weekday: "long", day: "numeric", month: "long" });
+  const date = formatDay(today, { weekday: "long", day: "numeric", month: "long" });
   return (
     <>
-      <PageHeader title={title.charAt(0).toUpperCase() + title.slice(1)}>
+      <PageHeader title="Visão geral" note={`Hoje é ${date}. Aqui você vê o que vai sair e o que falta fazer.`}>
         <NewVideoButton />
       </PageHeader>
-      <Grid today={today} />
-      {planning && count > 0 && <Pipeline />}
       <div className="home-columns">
         <Upcoming today={today} />
         <section className="panel" aria-labelledby="tarefas">
@@ -30,6 +29,9 @@ export function Home() {
           <TaskList />
         </section>
       </div>
+      {planning && count > 0 && <Pipeline />}
+      {/* Com um canal só, o calendário já mostra a mesma coisa. */}
+      {channels !== 1 && <Grid today={today} />}
     </>
   );
 }
@@ -65,69 +67,73 @@ function Grid({ today }: { today: string }) {
   }
 
   return (
-    <section className="grid" aria-label="Grade das próximas quatro semanas">
-      <div className="grid-row grid-head">
-        <p>
-          {planned === 0 ? "Clique em um dia para planejar" : `${plural(planned, "vídeo", "vídeos")} em 4 semanas`}
-        </p>
-        <div className="grid-days" aria-hidden="true">
-          {days.map((day, index) => (
-            <span key={day} className={dayClass(day, index)}>
-              <small>
-                {index === 0 || day.endsWith("-01")
-                  ? formatDay(day, { month: "short" }).replace(".", "")
-                  : formatDay(day, { weekday: "narrow" })}
-              </small>
-              {Number(day.slice(8))}
-            </span>
-          ))}
-        </div>
-      </div>
-      {rows.map(({ channel, blocks }) => (
-        <div className="grid-row" key={channel.id} style={channelStyle(channel)}>
-          <p className="grid-channel">
-            <Badge channel={channel} />
-            <span>{channel.name}</span>
+    <section className="weeks" aria-labelledby="semanas">
+      <h2 id="semanas">Próximas quatro semanas</h2>
+      <p className="muted">Cada linha é um canal e cada coluna é um dia. Clique em um dia para marcar um vídeo.</p>
+      <div className="grid">
+        <div className="grid-row grid-head">
+          <p>
+            {planned === 0 ? "Nada marcado" : `${plural(planned, "vídeo marcado", "vídeos marcados")}`}
           </p>
-          <div
-            className="grid-days"
-            style={{ "--lanes": Math.max(1, ...blocks.map((b) => b.lane + 1)) } as CSSProperties}
-          >
+          <div className="grid-days" aria-hidden="true">
             {days.map((day, index) => (
-              // Atalho de mouse; pelo teclado, "Novo vídeo" faz o mesmo.
-              <button
-                key={day}
-                type="button"
-                tabIndex={-1}
-                aria-hidden="true"
-                className={`grid-cell ${dayClass(day, index)}`}
-                style={{ gridColumn: index + 1 }}
-                title={`Planejar em ${formatDay(day, { day: "numeric", month: "long" })}`}
-                onClick={() => compose({ channelId: channel.id, day })}
-              />
-            ))}
-            {blocks.map((block) => (
-              <button
-                key={block.video.id}
-                type="button"
-                className="grid-block"
-                style={{
-                  gridColumn: `${block.column + 1} / span ${block.span}`,
-                  gridRow: block.lane + 1,
-                  animationDelay: `${block.column * 12}ms`,
-                }}
-                title={block.video.title}
-                onClick={() => openVideo(block.video.id)}
-              >
-                <strong>{block.video.title}</strong>
-                <span>
-                  {statusLabel(block.video.stage, planning)}, {timeOf(block.video.scheduledAt!, timeZone)}
-                </span>
-              </button>
+              <span key={day} className={dayClass(day, index)}>
+                <small>
+                  {index === 0 || day.endsWith("-01")
+                    ? formatDay(day, { month: "short" }).replace(".", "")
+                    : formatDay(day, { weekday: "narrow" })}
+                </small>
+                {Number(day.slice(8))}
+              </span>
             ))}
           </div>
         </div>
-      ))}
+        {rows.map(({ channel, blocks }) => (
+          <div className="grid-row" key={channel.id} style={channelStyle(channel)}>
+            <p className="grid-channel">
+              <Badge channel={channel} />
+              <span>{channel.name}</span>
+            </p>
+            <div
+              className="grid-days"
+              style={{ "--lanes": Math.max(1, ...blocks.map((b) => b.lane + 1)) } as CSSProperties}
+            >
+              {days.map((day, index) => (
+                // Atalho de mouse; pelo teclado, "Novo vídeo" faz o mesmo.
+                <button
+                  key={day}
+                  type="button"
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  className={`grid-cell ${dayClass(day, index)}`}
+                  style={{ gridColumn: index + 1 }}
+                  title={`Planejar em ${formatDay(day, { day: "numeric", month: "long" })}`}
+                  onClick={() => compose({ channelId: channel.id, day })}
+                />
+              ))}
+              {blocks.map((block) => (
+                <button
+                  key={block.video.id}
+                  type="button"
+                  className="grid-block"
+                  style={{
+                    gridColumn: `${block.column + 1} / span ${block.span}`,
+                    gridRow: block.lane + 1,
+                    animationDelay: `${block.column * 12}ms`,
+                  }}
+                  title={block.video.title}
+                  onClick={() => openVideo(block.video.id)}
+                >
+                  <strong>{block.video.title}</strong>
+                  <span>
+                    {statusLabel(block.video.stage, planning)}, {timeOf(block.video.scheduledAt!, timeZone)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
@@ -191,7 +197,10 @@ function Upcoming({ today }: { today: string }) {
     <section className="panel" aria-labelledby="proximos">
       <h2 id="proximos">Próximos vídeos</h2>
       {shown.length === 0 ? (
-        <p className="muted">Nada com data marcada. No calendário dá para arrastar um vídeo até o dia.</p>
+        <>
+          <p className="muted">Nada marcado ainda. Os vídeos com data aparecem aqui, do mais próximo ao mais distante.</p>
+          <Button className="panel-more" onClick={() => go("calendario")}>Abrir calendário</Button>
+        </>
       ) : (
         <ul className="rows">
           {shown.map((video) => (

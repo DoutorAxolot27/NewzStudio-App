@@ -1,6 +1,6 @@
 [package]
 name = "newzstudio"
-version = "0.2.2"
+version = "0.2.4"
 description = "Publica e organiza vídeos de vários canais do YouTube"
 authors = ["NewzStudio"]
 edition = "2021"

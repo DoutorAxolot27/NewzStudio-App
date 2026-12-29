@@ -20,7 +20,7 @@ Tudo fica no seu computador: não há servidor, conta própria nem anúncio.
 
 ## Como o aplicativo usa a sua conta do Google
 
-Ele pede duas permissões do YouTube: uma para enviar os vídeos que você confirmou, e outra para ler o nome e a foto do canal e a situação desses vídeos. Se você quiser usar playlists, ele pede uma terceira, para colocar os vídeos nelas. A autorização fica no cofre de senhas do seu computador, e você pode desconectar quando quiser.
+Ele pede três permissões do YouTube: uma para enviar os vídeos que você confirmou, outra para ler o nome e a foto do canal e a situação desses vídeos, e uma para gerenciar o canal, usada hoje só para colocar os vídeos nas playlists. A autorização fica no cofre de senhas do seu computador, e você pode desconectar quando quiser.
 
 ## Saiba mais
 

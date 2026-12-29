@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BLANK_PRESET, CATEGORIES, dressTitle, firstSteps, formatClash, formatDuration, formatLeft, formatSize, missing, nextSlots, presetOf, slotLabel, statusLabel, tell, tellMissing, tellPreset, toPublish, uploadOf } from "./publish";
+import { BLANK_PRESET, CATEGORIES, dressTitle, formatClash, formatDuration, formatLeft, formatSize, missing, nextSlots, presetOf, slotLabel, statusLabel, tell, tellMissing, tellPreset, toPublish, uploadOf } from "./publish";
 import type { Connection, Upload, Video } from "./types";
 
 const video = (over: Partial<Video> = {}): Video => ({
@@ -75,15 +75,6 @@ describe("envios", () => {
     expect(say({ state: "enviando" })).toBe("Começando…");
     const live = { id: 1, sent: 10, total: 10, rate: 5, note: "" };
     expect(tell(upload({ state: "enviando" }), live, "2030-01-01", "UTC").text).toBe("Esperando o YouTube confirmar");
-  });
-
-  it("os passos acompanham o que já foi feito", () => {
-    const done = (...args: Parameters<typeof firstSteps>) => firstSteps(...args).map((s) => s.done);
-    expect(done([], [], [])).toEqual([false, false, false]);
-    expect(done([], [], [{ ...link, status: "expirada" }])).toEqual([false, false, false]);
-    expect(done([video()], [], [link])).toEqual([true, true, false]);
-    expect(done([], [upload({ state: "falhou" })], [])).toEqual([true, true, false]);
-    expect(done([], [upload()], [])).toEqual([true, true, true]);
   });
 });
 

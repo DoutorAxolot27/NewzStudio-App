@@ -1,6 +1,6 @@
 # Plano do NewzStudio
 
-Situação em 23/12/2026: as fases 0.1, 0.1.1, 0.2, 0.2.1 e 0.2.2 estão prontas. Este arquivo detalha o que vem depois. As regras do produto estão em [NewzStudio-v0.2.md](NewzStudio-v0.2.md); se os dois discordarem, vale a especificação.
+Situação em 29/12/2026: as fases 0.1, 0.1.1, 0.2, 0.2.1, 0.2.2, 0.2.3 e 0.2.4 estão prontas. Este arquivo detalha o que vem depois. As regras do produto estão em [NewzStudio-v0.2.md](NewzStudio-v0.2.md); se os dois discordarem, vale a especificação.
 
 | Fase | O que você ganha |
 |---|---|
@@ -37,6 +37,22 @@ Cada fase só começa quando a anterior passa em todos os testes.
 - [x] Atalho para a tela final e os cards no YouTube Studio, porque a API não permite mexer neles.
 - [x] Crédito ao EMGN Studio em Configurações.
 - [x] Na 0.2.2, a janela de conectar ficou curta: uma frase, a opção de playlists e o botão.
+
+## 0.2.3: telas mais simples
+
+- [x] Menu na ordem de uso: Canais, Publicar, Calendário, Visão geral e Ideias.
+- [x] Publicar começa pelo canal, com uma área grande para soltar o vídeo. O passo a passo saiu.
+- [x] Canais com um botão que leva direto a publicar em cada um.
+- [x] Visão geral com os próximos vídeos e as tarefas primeiro. A grade só aparece com mais de um canal.
+- [x] Ideias explica para que serve e tem o botão "Já gravei".
+- [x] Configurações sem credencial, fuso e planejamento. O horário é sempre o do computador.
+- [x] A lixeira diz quais vídeos continuam no YouTube e abre a página deles no Studio.
+
+## 0.2.4: conectar sem dúvida
+
+- [x] Conectar pede as três permissões de uma vez e mostra os passos na página do Google, com o aviso de aplicativo não verificado.
+- [x] Canais mostra quando falta uma permissão.
+- [x] `npm run abrir` abre a versão recém-compilada sem instalador.
 
 ## Várias plataformas
 

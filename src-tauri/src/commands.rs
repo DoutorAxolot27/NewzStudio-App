@@ -454,10 +454,9 @@ pub async fn channel_connect(
     studio: Post<'_>,
     window: WebviewWindow,
     channel_id: Option<i64>,
-    playlists: bool,
 ) -> Result<Option<Connected>> {
     let connected = apart(studio, move |studio| {
-        let Some(id) = studio.connect(channel_id, playlists)? else {
+        let Some(id) = studio.connect(channel_id)? else {
             return Ok(None);
         };
         studio.store.with(|c| {

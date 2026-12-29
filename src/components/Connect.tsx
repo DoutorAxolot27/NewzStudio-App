@@ -1,12 +1,12 @@
 import { Check, ExternalLink, FileKey, LoaderCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { chooseCredential, openSite } from "../lib/actions";
+import { chooseCredential, openSite, removeCredential } from "../lib/actions";
 import { api, messageOf } from "../lib/api";
 import { toast, useStore } from "../lib/store";
-import { Button, Modal, ModalHeader, useClose } from "./ui";
+import { Button, Confirm, Modal, ModalHeader, useClose } from "./ui";
 
 /** Liga um canal ao YouTube. O login acontece no navegador, na página do próprio Google. */
-export function Connect(props: { channelId: number | null; playlists: boolean }) {
+export function Connect(props: { channelId: number | null }) {
   const ready = useStore((s) => s.google.ready);
   return (
     <Modal label="Conectar ao YouTube" onClose={() => useStore.setState({ connecting: null })}>
@@ -16,12 +16,10 @@ export function Connect(props: { channelId: number | null; playlists: boolean })
   );
 }
 
-function Login({ channelId, playlists }: { channelId: number | null; playlists: boolean }) {
+function Login({ channelId }: { channelId: number | null }) {
   const close = useClose();
   const link = useStore((s) => s.connections.find((c) => c.channelId === channelId));
   const expected = link?.title;
-  // Quem já permitiu continua permitindo ao conectar de novo.
-  const [lists, setLists] = useState(playlists || link?.playlists === true);
   const [waiting, setWaiting] = useState(false);
   const [problem, setProblem] = useState("");
   const [policy, setPolicy] = useState(false);
@@ -40,13 +38,13 @@ function Login({ channelId, playlists }: { channelId: number | null; playlists: 
     setWaiting(true);
     active.current = true;
     try {
-      const result = await api.connect(channelId, lists);
+      const result = await api.connect(channelId);
       if (result) {
         const { channels, connections } = result;
         useStore.setState({ channels, connections, playlists: result.playlists });
         const made = connections.find((c) => c.channelId === result.id);
-        if (lists && !made?.playlists) {
-          toast(`“${made?.title}” está conectado, mas sem a permissão das playlists.`, "error");
+        if (!made?.playlists) {
+          toast(`“${made?.title}” está conectado, mas faltou uma permissão. Conecte de novo e marque todas.`, "error");
         } else toast(`“${made?.title}” está conectado.`);
         close();
       }
@@ -63,28 +61,17 @@ function Login({ channelId, playlists }: { channelId: number | null; playlists: 
       {waiting ? (
         <>
           <p>Termine na página do Google, no navegador. Esta janela fecha sozinha quando o canal estiver conectado.</p>
-          <Unverified />
+          <Steps channel={expected} />
         </>
       ) : (
         <>
-          <p>
-            Entre na sua conta do Google, escolha {expected ? <>o canal <strong>{expected}</strong></> : "o canal"} e deixe
-            todas as permissões marcadas.
+          <p>A página do Google vai abrir no navegador. Lá, faça assim:</p>
+          <Steps channel={expected} />
+          <p className="muted small">
+            Com as permissões, o NewzStudio pode gerenciar o canal. Hoje ele só envia os vídeos que você confirmar e os
+            coloca nas playlists. Não muda nem apaga nada do que já está lá.
           </p>
-          <label className="check">
-            <input type="checkbox" checked={lists} onChange={(e) => setLists(e.target.checked)} />
-            <span>
-              Também colocar os vídeos em playlists
-              <small>
-                Pede a permissão de gerenciar o canal, usada só para ver suas playlists e pôr nelas os vídeos que você
-                enviar.
-              </small>
-            </span>
-          </label>
-          <details className="more-options">
-            <summary>O Google mostrou um aviso?</summary>
-            <Unverified />
-          </details>
+          <OwnCredential />
           <p className="muted small">
             O NewzStudio nunca vê sua senha. Ele usa os Serviços de API do YouTube.
             <br />
@@ -117,13 +104,49 @@ function Login({ channelId, playlists }: { channelId: number | null; playlists: 
   );
 }
 
-/** O aviso é do Google e só some quando ele verifica o projeto; aqui só dá para explicar. */
-function Unverified() {
+/** O que fazer na página do Google. O aviso é dele e só some quando ele verifica o projeto. */
+function Steps({ channel }: { channel: string | undefined }) {
+  const builtIn = useStore((s) => s.google.builtIn);
   return (
-    <p className="muted small">
-      “O Google não verificou este app” é esperado, porque a credencial é sua. Clique em <strong>Continuar</strong> ou, se
-      não houver, em <strong>Avançado</strong> e em <strong>Acessar</strong>.
-    </p>
+    <ol className="plain-steps">
+      <li>Entre na sua conta e escolha {channel ? <>o canal <strong>{channel}</strong></> : "o canal"}.</li>
+      <li>
+        Se aparecer “O Google não verificou este app”, clique em <strong>Avançado</strong> e em{" "}
+        <strong>Acessar (não seguro)</strong>, ou em <strong>Continuar</strong>.
+        {!builtIn && " O aviso é esperado, porque a credencial é sua: confira se o e-mail mostrado é o de quem a criou."}
+      </li>
+      <li>Marque <strong>todas as permissões</strong> e confirme.</li>
+    </ol>
+  );
+}
+
+/** Trocar ou apagar a credencial de quem criou a sua. Quase ninguém precisa, então não fica à vista. */
+function OwnCredential() {
+  const builtIn = useStore((s) => s.google.builtIn);
+  const linked = useStore((s) => s.connections.length > 0);
+  const [removing, setRemoving] = useState(false);
+  if (builtIn) return null;
+  return (
+    <details className="more-options">
+      <summary>Usar outra credencial</summary>
+      <p className="muted small">
+        O login usa a credencial do Google que você escolheu.{" "}
+        <button type="button" className="link" onClick={() => void chooseCredential()}>Trocar credencial</button>{" · "}
+        <button type="button" className="link" onClick={() => setRemoving(true)}>Apagar credencial</button>
+      </p>
+      {removing && (
+        <Confirm
+          title="Apagar a credencial?"
+          action="Apagar"
+          onConfirm={() => void removeCredential()}
+          onClose={() => setRemoving(false)}
+        >
+          {linked
+            ? "Os canais conectados precisarão entrar de novo com outra credencial."
+            : "Para conectar um canal, será preciso escolher o arquivo de novo."}
+        </Confirm>
+      )}
+    </details>
   );
 }
 
@@ -194,8 +217,8 @@ export function Privacy({ onClose }: { onClose: () => void }) {
             enviou por aqui. Ele não lê comentários, inscritos nem estatísticas.
           </li>
           <li>
-            <Check size={15} /> Se você permitir as playlists, ele também lê o nome delas e coloca nelas os vídeos que você
-            marcar. Nada mais é criado, mudado ou apagado no canal.
+            <Check size={15} /> Ele também lê o nome das suas playlists e coloca nelas os vídeos que você marcar. A permissão
+            de gerenciar o canal deixaria fazer mais, mas nada além disso é criado, mudado ou apagado nele.
           </li>
           <li><Check size={15} /> A autorização e a credencial ficam no cofre de senhas do sistema. Elas não entram nas cópias nem na exportação.</li>
           <li><Check size={15} /> Desconectar um canal apaga a autorização daqui e pede ao Google para cancelá-la.</li>

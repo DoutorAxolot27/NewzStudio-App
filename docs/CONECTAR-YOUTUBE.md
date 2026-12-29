@@ -31,11 +31,11 @@ Esse arquivo funciona como uma senha. Não mande para ninguém nem coloque no Gi
 
 1. No aplicativo, clique em **Conectar canal** e em **Escolher o arquivo**.
 2. Clique em **Abrir a página do Google**. O navegador abre para você entrar e escolher o canal.
-3. Vai aparecer "O Google não verificou este app". É esperado, porque a credencial é sua. Clique em **Continuar** ou, se não houver, em **Avançado** e em **Acessar**.
-4. Deixe **todas as permissões marcadas** e confirme. São duas, ou três se você tiver marcado "Também colocar os vídeos em playlists".
+3. Vai aparecer "O Google não verificou este app". É esperado, porque a credencial é sua: confira se o e-mail mostrado é o de quem a criou. Clique em **Avançado** e em **Acessar (não seguro)**, ou em **Continuar**.
+4. Marque **todas as permissões** e confirme. São três: enviar vídeos, ver a conta e gerenciar a conta.
 5. Volte ao NewzStudio. Repita o passo 2 para cada canal.
 
-Mudou de ideia sobre as playlists? Abra um vídeo, clique em **Permitir playlists** e conecte mais uma vez.
+Em Canais, apareceu "falta uma permissão"? Abra o canal, clique em **Conectar de novo** e marque todas. Canais conectados antes da versão 0.2.4 podem mostrar isso, e continuam enviando normalmente.
 
 Depois disso, pode apagar o arquivo JSON: a credencial fica no cofre de senhas do Windows.
 

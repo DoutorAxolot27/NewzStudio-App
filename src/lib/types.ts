@@ -93,6 +93,8 @@ export interface Trashed {
   channelId: number;
   title: string;
   deletedAt: string;
+  /** O envio que chegou ao YouTube e continua lá: excluir aqui não apaga de lá. */
+  uploadId: number | null;
 }
 
 /** O que os vídeos novos de um canal já trazem preenchido. */
@@ -146,7 +148,6 @@ export interface Template extends TemplateInput {
 
 export interface Settings {
   theme: Theme;
-  timeZone: string;
   weekStart: WeekStart;
   /** Mostra roteiro, etapas de produção e projetos. */
   planning: boolean;
@@ -160,7 +161,7 @@ export interface Connection {
   /** Imagem embutida, ou vazio. */
   avatar: string;
   status: "ok" | "expirada";
-  /** A pessoa também deixou mexer em playlists. */
+  /** A pessoa também deixou gerenciar o canal, o que as playlists exigem. */
   playlists: boolean;
 }
 export interface GoogleState {

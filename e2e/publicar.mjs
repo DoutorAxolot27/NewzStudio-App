@@ -82,7 +82,7 @@ async function reopen(how) {
 }
 
 await step("sem credencial, ensina a criar uma e recusa o arquivo errado", async () => {
-  await page.locator(".first-steps").getByRole("button", { name: /Conectar canal/ }).click();
+  await page.locator(".start").getByRole("button", { name: "Conectar canal" }).click();
   await page.getByRole("heading", { name: "Preparar o acesso ao YouTube" }).waitFor();
   const wrong = join(media, "web.json");
   writeFileSync(wrong, credential.replace("installed", "web"));
@@ -104,13 +104,15 @@ await step("login recusado explica e deixa tentar de novo", async () => {
   world.deny = false;
 });
 
-await step("conectar cria o canal com o nome que vem do YouTube", async () => {
+await step("conectar cria o canal com o nome que vem do YouTube e avisa se faltou uma permissão", async () => {
+  world.untick = true;
   await button("Abrir a página do Google").click();
-  await page.getByText("“Canal de teste” está conectado.").waitFor();
+  await page.getByText("“Canal de teste” está conectado, mas faltou uma permissão.").waitFor();
   await noDialogs();
   assert.deepEqual(one("SELECT youtube_id, title, status FROM connections"), { youtube_id: "UC1", title: "Canal de teste", status: "ok" });
   assert.equal(one("SELECT name FROM channels").name, "Canal de teste");
-  assert.equal(await page.locator(".first-steps li.done").count(), 1);
+  assert.equal(await page.locator(".start").count(), 0);
+  assert.equal(await page.locator(".drop.tall").count(), 1);
 });
 
 await step("mostra a foto do canal no lugar da sigla", async () => {
@@ -193,7 +195,8 @@ await step("envia o arquivo inteiro, privado, com tudo o que foi preenchido", as
   assert.equal(await page.getByRole("textbox", { name: "Descrição" }).isDisabled(), true);
   assert.equal(await button("Enviar").count(), 0);
   await closeEditor();
-  assert.equal(await page.locator(".first-steps").count(), 0);
+  // Com vídeos na lista, a área de soltar encolhe para eles caberem na tela.
+  assert.equal(await page.locator(".drop.tall").count(), 0);
 });
 
 await step("vídeo em pé e curto vira Short sozinho", async () => {
@@ -444,16 +447,14 @@ await step("um clique agenda no horário de costume, sem repetir o de outro víd
   await closeEditor();
 });
 
-await step("playlists: pede a permissão a quem quer usar e coloca o vídeo nelas", async () => {
+await step("playlists: dá para permitir depois, e o vídeo entra nelas", async () => {
   await page.locator(".waiting-row", { hasText: "AULA | amanhã" }).click();
   const lists = pane().getByRole("group", { name: "Playlists" });
   await lists.getByRole("button", { name: "Permitir playlists" }).click();
-  assert.equal(await page.getByRole("checkbox", { name: /Também colocar os vídeos em playlists/ }).isChecked(), true);
-  assert.ok(!world.asked.includes("force-ssl"), "pediu a permissão ampla sem ninguém querer");
+  world.untick = false;
   await button("Abrir a página do Google").click();
   await lists.getByRole("checkbox", { name: "Aulas" }).check();
   await lists.getByRole("checkbox", { name: "Viagens" }).check();
-  assert.ok(world.asked.includes("force-ssl"));
   world.refusePlaylist = [403, "playlistItemsNotAccessible"];
   await button("Enviar").click();
   await page.getByRole("dialog", { name: "Enviar ao YouTube" }).getByText("Aulas, Viagens").waitFor();
@@ -562,11 +563,14 @@ await step("desconectar apaga a autorização daqui e avisa o Google", async () 
   await page.getByText("Este canal ainda não está ligado ao YouTube.").waitFor();
   await page.getByRole("button", { name: "Fechar" }).last().click();
   await noDialogs();
-  await go("Configurações");
+  await button("Conectar canal").click();
+  await page.getByText("Usar outra credencial").click();
   await button("Apagar credencial").click();
   await page.locator(".confirm").getByRole("button", { name: "Apagar" }).click();
-  await page.getByText("Falta a credencial do Google.").waitFor();
+  await page.getByRole("heading", { name: "Preparar o acesso ao YouTube" }).waitFor();
   assert.deepEqual(vault(), []);
+  await button("Agora não").click();
+  await noDialogs();
 });
 
 await step("nada de estranho no que foi pedido ao Google nem no console", async () => {

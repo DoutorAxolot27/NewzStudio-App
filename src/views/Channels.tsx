@@ -1,4 +1,4 @@
-import { GripVertical, Pencil, Plus, Trash2 } from "lucide-react";
+import { GripVertical, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { Badge, Button, Confirm, Empty, Field, IconButton, Modal, ModalHeader, PageHeader, channelStyle, useClose } from "../components/ui";
 import {
@@ -16,7 +16,7 @@ import {
 } from "../lib/actions";
 import { mergeOrder, moveItem, useSort } from "../lib/sort";
 import { presetOf, tellPreset } from "../lib/publish";
-import { connect, editPreset, useStore } from "../lib/store";
+import { connect, editPreset, go, useStore } from "../lib/store";
 import { DESCRIPTION_MAX, parseTags, plural, tagsError } from "../lib/text";
 import type { Channel, ChannelInput, Profile, Template } from "../lib/types";
 
@@ -32,9 +32,12 @@ export function Channels() {
 
   return (
     <div className="narrow wide">
-      <PageHeader title="Canais" note={channels.length > 1 && "Arraste para mudar a ordem, que vale no aplicativo inteiro."}>
+      <PageHeader title="Canais" note={
+          channels.length > 0 &&
+          `Clique em um canal para mudar o nome, a cor e o que já vem pronto nos vídeos.${channels.length > 1 ? " Arraste para mudar a ordem." : ""}`
+        }>
         {(planning || profiles.length > 0) && <Button onClick={() => setProfileForm("new")}>Novo grupo</Button>}
-        <Button onClick={() => setForm("new")}>Criar sem conectar</Button>
+        <Button kind="ghost" onClick={() => setForm("new")}>Criar sem conectar</Button>
         <Button kind="primary" onClick={() => connect(null)}>
           <Plus size={16} /> Conectar canal
         </Button>
@@ -140,13 +143,30 @@ function ChannelList({ channels, onOpen }: { channels: Channel[]; onOpen: (chann
                 <Badge channel={channel} size="lg" />
                 <span className="channel-text">
                   <strong>{channel.name}</strong>
-                  <span className="muted">{channel.description}</span>
+                  <span className="channel-state">
+                    {link?.status === "ok" ? (
+                      <span className="linked">Conectado</span>
+                    ) : (
+                      <span className={link ? "late" : ""}>{link ? "A autorização venceu" : "Não conectado"}</span>
+                    )}
+                    <span>{plural(count, "vídeo", "vídeos")}</span>
+                    {link?.status === "ok" && !link.playlists && <span>falta uma permissão</span>}
+                    {channel.role && <span>{channel.role}</span>}
+                  </span>
+                  {channel.description && <span className="muted small clip">{channel.description}</span>}
                 </span>
-                <span className="channel-role">{channel.role}</span>
-                <span className="muted small">{plural(count, "vídeo", "vídeos")}</span>
-                {link?.status === "ok" && <span className="linked small">Conectado</span>}
               </button>
-              {link?.status !== "ok" && (
+              {link?.status === "ok" ? (
+                <Button
+                  aria-label={`Publicar em ${channel.name}`}
+                  onClick={() => {
+                    useStore.setState({ publishTo: channel.id });
+                    go("publicar");
+                  }}
+                >
+                  <Upload size={15} /> Publicar
+                </Button>
+              ) : (
                 <Button
                   aria-label={`${link ? "Conectar de novo" : "Conectar"} ${channel.name}`}
                   onClick={() => connect(channel.id)}
@@ -181,10 +201,14 @@ function Youtube({ channel }: { channel: Channel }) {
       <p>
         <strong>{link.title}</strong>
         <span className={link.status === "ok" ? "linked" : "late"}>
-          {link.status === "ok" ? "Conectado ao YouTube" : "A autorização venceu"}
+          {link.status !== "ok"
+            ? "A autorização venceu"
+            : link.playlists
+              ? "Conectado ao YouTube"
+              : "Conectado, mas falta uma permissão"}
         </span>
       </p>
-      {link.status !== "ok" && <Button onClick={() => connect(channel.id)}>Conectar de novo</Button>}
+      {(link.status !== "ok" || !link.playlists) && <Button onClick={() => connect(channel.id)}>Conectar de novo</Button>}
       <Button onClick={() => setConfirming(true)}>Desconectar</Button>
       {confirming && (
         <Confirm

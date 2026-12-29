@@ -33,7 +33,7 @@ await step("abre vazio, simples e sem dados de ninguém", async () => {
     assert.equal(one(`SELECT count(*) n FROM ${table}`).n, 0, table);
   }
   const names = await page.locator(".sidebar .nav-item span").allInnerTexts();
-  assert.deepEqual(names, ["Publicar", "Visão geral", "Calendário", "Ideias", "Canais", "Configurações"]);
+  assert.deepEqual(names, ["Canais", "Publicar", "Calendário", "Visão geral", "Ideias", "Configurações"]);
   // Cada tela vazia explica o que fazer.
   for (const name of ["Visão geral", "Calendário", "Ideias", "Canais", "Configurações"]) {
     await go(name);
@@ -41,15 +41,23 @@ await step("abre vazio, simples e sem dados de ninguém", async () => {
   }
 });
 
-await step("roteiro, etapas e projetos aparecem só para quem pedir", async () => {
-  await page.getByRole("checkbox", { name: /Mostrar roteiro/ }).click();
+await step("roteiro, etapas e projetos só continuam para quem já usava, que pode desligar", async () => {
+  const planning = page.getByRole("checkbox", { name: /Mostrar roteiro/ });
+  assert.equal(await planning.count(), 0);
+  const change = (sql) => {
+    const db = new DatabaseSync(join(dir, "newzstudio.db"));
+    db.exec(sql);
+    db.close();
+  };
+  change("INSERT INTO settings (key, value) VALUES ('planning', 'on')");
+  await page.reload();
   await page.locator(".sidebar").getByRole("button", { name: "Produção" }).waitFor();
-  await page.getByRole("checkbox", { name: /Mostrar roteiro/ }).click();
+  await go("Configurações");
+  await planning.click();
   await page.locator(".sidebar").getByRole("button", { name: "Produção" }).waitFor({ state: "detached" });
+  await planning.waitFor({ state: "detached" });
   assert.equal(one("SELECT value FROM settings WHERE key = 'planning'").value, "off");
-  const db = new DatabaseSync(join(dir, "newzstudio.db"));
-  db.exec("DELETE FROM settings");
-  db.close();
+  change("DELETE FROM settings");
 });
 
 await seed(dir, page, true);
@@ -111,25 +119,23 @@ await step("salva sozinho roteiro, descrição e tags", async () => {
   });
 });
 
-await step("marca data e guarda em UTC no fuso escolhido", async () => {
+await step("marca data e guarda em UTC, no fuso do computador", async () => {
   await closeDrawer();
-  await go("Configurações");
-  assert.match(await field("Fuso horário").locator("option:checked").innerText(), /^Do computador \(/);
-  await field("Fuso horário").selectOption("America/Sao_Paulo");
-  await eventually(() => assert.match(one("SELECT value FROM settings WHERE key = 'time_zone'").value, /Sao_Paulo/));
+  /** O mesmo dia e hora no relógio deste computador, como o banco guarda. */
+  const utc = (local) => new Date(local).toISOString().replace(".000Z", "Z");
   await go("Projetos");
   await page.locator(".lane-video", { hasText: "Criei meu" }).click();
   await radio("Publicar").click();
   await field("Dia").fill("2030-05-10");
   await field("Horário").fill("20:15");
   await eventually(() =>
-    assert.equal(one("SELECT scheduled_at_utc s FROM videos WHERE title LIKE 'Criei meu%'").s, "2030-05-10T23:15:00Z"));
+    assert.equal(one("SELECT scheduled_at_utc s FROM videos WHERE title LIKE 'Criei meu%'").s, utc("2030-05-10T20:15")));
   // Digitar e fechar com Esc, sem sair do campo, também precisa gravar.
   await field("Horário").fill("07:30");
   await page.keyboard.press("Escape");
   await noDialogs();
   await eventually(() =>
-    assert.equal(one("SELECT scheduled_at_utc s FROM videos WHERE title LIKE 'Criei meu%'").s, "2030-05-10T10:30:00Z"));
+    assert.equal(one("SELECT scheduled_at_utc s FROM videos WHERE title LIKE 'Criei meu%'").s, utc("2030-05-10T07:30")));
   await page.locator(".lane-video", { hasText: "Criei meu" }).click();
   await radio("Publicar").click();
   await button("Tirar a data").click();
@@ -243,6 +249,7 @@ await step("arrasta para o calendário, troca de dia e devolve", async () => {
 
 await step("planeja clicando na grade da Visão geral", async () => {
   await go("Visão geral");
+  await page.getByRole("heading", { name: "Próximas quatro semanas" }).waitFor();
   await page.locator(".grid-row", { hasText: "Desenhos" }).locator(".grid-cell").nth(4).click();
   assert.equal(await page.getByRole("radio", { name: "Desenhos" }).isChecked(), true);
   await page.getByRole("textbox", { name: "Título" }).fill("Uma aventura animada");
@@ -378,12 +385,12 @@ await step("Esc fecha só a janela de cima e Ctrl+N abre outra", async () => {
   await noDialogs();
 });
 
-await step("troca tema, fuso e início da semana", async () => {
+await step("troca tema e início da semana", async () => {
   await go("Configurações");
   await radio("Escuro").click();
   await page.waitForFunction(() => getComputedStyle(document.body).backgroundColor === "rgb(23, 23, 23)");
   await radio("Na segunda").click();
-  await eventually(() => assert.equal(query("SELECT * FROM settings").length, 4));
+  await eventually(() => assert.deepEqual(query("SELECT key FROM settings ORDER BY key").map((s) => s.key), ["planning", "theme", "week_start"]));
 });
 
 let exitCode;

@@ -50,8 +50,8 @@ const snapshot = (videos: Video[] = []): Snapshot => ({
   projects: [], videos, tasks: [], templates: [], presets: [], playlists: [],
   connections: [connection],
   uploads: [], google: { ready: true, builtIn: false },
-  settings: { theme: "dark", timeZone: "America/Sao_Paulo", weekStart: "sunday", planning: false, ...preferences },
-  version: "0.2.2", ...extra,
+  settings: { theme: "dark", weekStart: "sunday", planning: false, ...preferences },
+  version: "0.2.4", ...extra,
 });
 
 function backend(videos: Video[] = []) {
@@ -131,7 +131,7 @@ describe("aplicativo", () => {
     backend([video({ scheduledAt: new Date().toISOString() }), video({ id: 2, stage: "pronto" })]);
     render(<App />);
     const nav = within(await screen.findByRole("navigation", { name: "Principal" }));
-    const simple = ["Publicar", "Visão geral", "Calendário", "Ideias", "Canais", "Configurações"];
+    const simple = ["Canais", "Publicar", "Calendário", "Visão geral", "Ideias", "Configurações"];
     expect(nav.getAllByRole("button").map((b) => b.textContent).filter((t) => !t!.startsWith("Buscar"))).toEqual(simple);
     for (const name of simple) {
       await userEvent.click(nav.getByRole("button", { name }));
@@ -395,17 +395,20 @@ describe("publicar", () => {
     return screen.findByRole("button", { name: "Enviar" }) as Promise<HTMLButtonElement>;
   }
 
-  it("guia até o primeiro envio e depois some", async () => {
-    extra = { connections: [] };
+  it("pede para conectar primeiro e avisa quando o canal escolhido não está conectado", async () => {
+    extra = { channels: [], connections: [] };
     backend();
     render(<App />);
-    const steps = within(await screen.findByRole("region", { name: "Primeiros passos" }));
-    expect(steps.queryAllByText("(feito)")).toHaveLength(0);
-    expect(steps.getByRole("button", { name: /Conectar canal/ })).toBeTruthy();
-    act(() => useStore.setState({ connections: [{ ...connection }], videos: [ready()] }));
-    expect(steps.getAllByText("(feito)")).toHaveLength(2);
-    act(() => useStore.setState({ uploads: [upload({ state: "enviado", remoteId: "x" })] }));
-    expect(screen.queryByRole("region", { name: "Primeiros passos" })).toBeNull();
+    const start = within(await screen.findByRole("region", { name: "Começar" }));
+    expect(start.getByRole("button", { name: "Conectar canal" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Escolher vídeo" })).toBeNull();
+    act(() => useStore.setState({ channels: [channel(1, "Canal Um", "UM"), channel(2, "Canal Dois", "DO")], connections: [connection] }));
+    expect(screen.getByRole("button", { name: "Escolher vídeo" })).toBeTruthy();
+    expect(screen.queryByText(/ainda não está conectado/)).toBeNull();
+    await userEvent.click(screen.getByRole("radio", { name: "Canal Dois" }));
+    expect(screen.getByText(/“Canal Dois” ainda não está conectado/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Conectar" }));
+    expect(useStore.getState().connecting).toEqual({ channelId: 2 });
   });
 
   it("mostra a foto do canal conectado e a sigla dos outros", async () => {
@@ -561,8 +564,8 @@ describe("excluir e recuperar", () => {
 
   it("a lixeira recupera na hora e só apaga de vez depois de perguntar", async () => {
     trash = [
-      { id: 8, channelId: 1, title: "Receita", deletedAt: new Date().toISOString() },
-      { id: 9, channelId: 2, title: "Viagem", deletedAt: new Date().toISOString() },
+      { id: 8, channelId: 1, title: "Receita", deletedAt: new Date().toISOString(), uploadId: null },
+      { id: 9, channelId: 2, title: "Viagem", deletedAt: new Date().toISOString(), uploadId: null },
     ];
     backend();
     render(<App />);
@@ -580,6 +583,68 @@ describe("excluir e recuperar", () => {
     await userEvent.click(screen.getAllByRole("button", { name: "Apagar de vez" }).at(-1)!);
     expect(sent("trash_empty")).toEqual([{ id: null }]);
     expect(await screen.findByText("A lixeira está vazia")).toBeTruthy();
+  });
+});
+
+it("diz que o vídeo excluído continua no YouTube e leva até lá", async () => {
+  extra = { uploads: [upload({ state: "enviado", remoteId: "x", remoteState: "pronto" })] };
+  trash = [
+    { id: 1, channelId: 1, title: "Receita", deletedAt: new Date().toISOString(), uploadId: 7 },
+    { id: 2, channelId: 1, title: "Viagem", deletedAt: new Date().toISOString(), uploadId: null },
+  ];
+  backend([ready({ stage: "enviado" })]);
+  render(<App />);
+  await userEvent.click(await screen.findByRole("button", { name: "Excluir Criei um videogame daqui" }));
+  expect(await screen.findByText("“Criei um videogame” foi para a lixeira. No YouTube, ele continua.")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Lixeira" }));
+  expect(await screen.findByText("Excluído hoje, mas continua no YouTube")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Abrir Viagem no YouTube Studio" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Abrir Receita no YouTube Studio" }));
+  expect(sent("upload_open")).toEqual([{ id: 7, page: "studio" }]);
+});
+
+describe("telas simples", () => {
+  it("de um canal conectado, um clique leva a publicar nele", async () => {
+    extra = { connections: [connection, { ...connection, channelId: 2, youtubeId: "UC2" }] };
+    backend();
+    render(<App />);
+    const nav = within(await screen.findByRole("navigation", { name: "Principal" }));
+    await userEvent.click(nav.getByRole("button", { name: "Canais" }));
+    await userEvent.click(screen.getByRole("button", { name: "Publicar em Canal Dois" }));
+    expect(((await screen.findByRole("radio", { name: "Canal Dois" })) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("as configurações não falam de credencial, fuso nem planejamento", async () => {
+    backend();
+    render(<App />);
+    const nav = within(await screen.findByRole("navigation", { name: "Principal" }));
+    await userEvent.click(nav.getByRole("button", { name: "Configurações" }));
+    expect(screen.queryByText(/credencial/i)).toBeNull();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: /Mostrar roteiro/ })).toBeNull();
+    // Quem já usava o planejamento continua com ele e pode desligar.
+    act(() => useStore.setState((s) => ({ settings: { ...s.settings, planning: true } })));
+    expect(screen.getByRole("checkbox", { name: /Mostrar roteiro/ })).toBeTruthy();
+  });
+
+  it("a grade das semanas só aparece quando há canais para comparar", async () => {
+    backend();
+    render(<App />);
+    const nav = within(await screen.findByRole("navigation", { name: "Principal" }));
+    await userEvent.click(nav.getByRole("button", { name: "Visão geral" }));
+    expect(screen.getByRole("region", { name: "Próximas quatro semanas" })).toBeTruthy();
+    act(() => useStore.setState((s) => ({ channels: s.channels.slice(0, 1) })));
+    expect(screen.queryByRole("region", { name: "Próximas quatro semanas" })).toBeNull();
+  });
+
+  it("uma ideia gravada vai para Publicar", async () => {
+    backend([video({})]);
+    render(<App />);
+    const nav = within(await screen.findByRole("navigation", { name: "Principal" }));
+    await userEvent.click(nav.getByRole("button", { name: "Ideias" }));
+    await userEvent.click(screen.getByRole("button", { name: /Já gravei/ }));
+    expect(sent("video_move")).toMatchObject([{ id: 1, stage: "pronto" }]);
+    expect(useStore.getState().editing).toBe(1);
   });
 });
 
@@ -701,17 +766,15 @@ describe("Shorts, playlists e tela final", () => {
     return within(await screen.findByRole("group", { name: "Playlists" }));
   }
 
-  it("pede a permissão das playlists só a quem quer usar", async () => {
+  it("a permissão que faltou pode ser dada depois, pelo próprio campo", async () => {
     const field = await editing();
     await userEvent.click(field.getByRole("button", { name: "Permitir playlists" }));
-    const box = screen.getByRole("checkbox", { name: /Também colocar os vídeos em playlists/ }) as HTMLInputElement;
-    expect(box.checked).toBe(true);
     const allowed = { ...connection, playlists: true };
     connecting = Promise.resolve({
       id: 1, channels: snapshot().channels, connections: [allowed], playlists: [{ channelId: 1, id: "PL1", title: "Aulas" }],
     });
     await userEvent.click(screen.getByRole("button", { name: "Abrir a página do Google" }));
-    expect(sent("channel_connect")).toEqual([{ channelId: 1, playlists: true }]);
+    expect(sent("channel_connect")).toEqual([{ channelId: 1 }]);
     await userEvent.click(await field.findByRole("checkbox", { name: "Aulas" }));
     expect(sent("video_update").at(-1)).toEqual({ id: 1, patch: { playlists: ["PL1"] } });
     await userEvent.click(screen.getByRole("button", { name: "Enviar" }));
@@ -774,14 +837,14 @@ describe("arquivos soltos na janela", () => {
 
 describe("conexão com o YouTube", () => {
   it("conecta, mostra o erro sem fechar e desiste ao fechar", async () => {
-    extra = { connections: [] };
+    extra = { channels: [], connections: [] };
     backend();
     render(<App />);
     fail.channel_connect = { code: "google", message: "O acesso não foi autorizado. Nada foi conectado." };
     await userEvent.click(await screen.findByRole("button", { name: /Conectar canal/ }));
     await userEvent.click(screen.getByRole("button", { name: "Abrir a página do Google" }));
     expect(await screen.findByText(/Nada foi conectado/)).toBeTruthy();
-    expect(sent("channel_connect")).toEqual([{ channelId: null, playlists: false }]);
+    expect(sent("channel_connect")).toEqual([{ channelId: null }]);
     expect(sent("channel_connect_stop")).toEqual([]);
 
     fail = {};
@@ -790,23 +853,38 @@ describe("conexão com o YouTube", () => {
     connecting = new Promise((done) => { answer = done; });
     await userEvent.click(screen.getByRole("button", { name: "Abrir a página do Google" }));
     expect(await screen.findByText("Esperando o Google")).toBeTruthy();
-    // Na espera, a ajuda sobre o aviso do Google já fica à vista e não sobra nada para marcar.
+    // Na espera, os passos continuam à vista: é quando a pessoa está na página do Google.
     expect(screen.getByText(/O Google não verificou este app/)).toBeTruthy();
-    expect(screen.queryByRole("checkbox", { name: /playlists/ })).toBeNull();
-    answer({ id: 1, channels: snapshot().channels, connections: [connection], playlists: [] });
+    expect(screen.getByText("todas as permissões")).toBeTruthy();
+    answer({ id: 1, channels: snapshot().channels, connections: [{ ...connection, playlists: true }], playlists: [] });
     expect(await screen.findByText("“Canal Um no YouTube” está conectado.")).toBeTruthy();
     await waitFor(() => expect(useStore.getState().connecting).toBeNull());
 
     connecting = new Promise(() => undefined);
-    act(() => useStore.setState({ connecting: { channelId: 1, playlists: false } }));
+    act(() => useStore.setState({ connecting: { channelId: 1 } }));
     await userEvent.click(screen.getByRole("button", { name: "Abrir a página do Google" }));
     await screen.findByText("Esperando o Google");
     act(() => useStore.setState({ connecting: null }));
     await waitFor(() => expect(sent("channel_connect_stop")).toHaveLength(1));
   });
 
+  it("diz quando faltou uma permissão e como resolver", async () => {
+    backend();
+    render(<App />);
+    const nav = within(await screen.findByRole("navigation", { name: "Principal" }));
+    await userEvent.click(nav.getByRole("button", { name: "Canais" }));
+    expect(screen.getByText("falta uma permissão")).toBeTruthy();
+    connecting = Promise.resolve({ id: 1, channels: snapshot().channels, connections: [connection], playlists: [] });
+    act(() => useStore.setState({ connecting: { channelId: 1 } }));
+    await userEvent.click(screen.getByRole("button", { name: "Abrir a página do Google" }));
+    expect(await screen.findByText(/está conectado, mas faltou uma permissão/)).toBeTruthy();
+    await waitFor(() => expect(useStore.getState().connecting).toBeNull());
+    act(() => useStore.setState({ connections: [{ ...connection, playlists: true }] }));
+    expect(screen.queryByText("falta uma permissão")).toBeNull();
+  });
+
   it("sem credencial, ensina a criar uma", async () => {
-    extra = { connections: [], google: { ready: false, builtIn: false } };
+    extra = { channels: [], connections: [], google: { ready: false, builtIn: false } };
     backend();
     render(<App />);
     await userEvent.click(await screen.findByRole("button", { name: /Conectar canal/ }));

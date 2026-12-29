@@ -230,14 +230,13 @@ impl Studio {
     // Login --------------------------------------------------------------------
 
     /// Faz o login no navegador. Devolve o canal conectado, ou `None` se a pessoa desistiu.
-    /// Com `playlists`, pede também a permissão de mexer nelas, que a pessoa ainda pode recusar.
-    pub fn connect(&self, channel_id: Option<i64>, playlists: bool) -> Result<Option<i64>> {
+    pub fn connect(&self, channel_id: Option<i64>) -> Result<Option<i64>> {
         let client = self.client()?;
         // Um login novo encerra o anterior, que pode ter ficado esquecido em outra aba.
         let turn = self.login.fetch_add(1, Ordering::SeqCst) + 1;
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
         let port = listener.local_addr()?.port();
-        let pending = self.google.begin(&client, port, playlists)?;
+        let pending = self.google.begin(&client, port)?;
         self.browse(&pending.url)?;
         let waiting = || self.login.load(Ordering::SeqCst) == turn;
         let Some(code) = wait_for_code(&listener, &pending, waiting)? else {

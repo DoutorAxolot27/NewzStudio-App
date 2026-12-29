@@ -13,6 +13,8 @@ export default defineConfig({
   build: { target: "chrome130", cssTarget: "chrome130" },
   test: {
     environment: "jsdom",
+    // O aplicativo usa o fuso do computador; os testes, sempre o mesmo.
+    env: { TZ: "America/Sao_Paulo" },
     include: ["src/**/*.test.{ts,tsx}"],
   },
 });

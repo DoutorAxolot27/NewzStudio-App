@@ -1,5 +1,6 @@
 /** Ações que gravam no banco. Devolvem `null` ou `false` quando falham, já com aviso na tela. */
 import { api, messageOf } from "./api";
+import { isThere } from "./publish";
 import { enqueue, load, openVideo, saveAll, toast, useStore } from "./store";
 import { plural } from "./text";
 import type {
@@ -172,7 +173,9 @@ export async function moveVideo(id: number, stage: Stage, before: number | null 
 /** Vai para a lixeira, com a chance de voltar atrás na hora. */
 export async function deleteVideo(id: number) {
   await saveAll();
-  const title = useStore.getState().videos.find((v) => v.id === id)?.title ?? "";
+  const { videos, uploads } = useStore.getState();
+  const title = videos.find((v) => v.id === id)?.title ?? "";
+  const online = uploads.some((u) => u.videoId === id && isThere(u));
   return attemptVoid(
     () => api.deleteVideo(id),
     () => {
@@ -182,7 +185,7 @@ export async function deleteVideo(id: number) {
         uploads: s.uploads.filter((u) => u.videoId !== id),
         editing: s.editing === id ? null : s.editing,
       }));
-      toast(`“${title}” foi para a lixeira.`, "info", { label: "Desfazer", run: () => void restoreVideo(id) });
+      toast(`“${title}” foi para a lixeira.${online ? " No YouTube, ele continua." : ""}`, "info", { label: "Desfazer", run: () => void restoreVideo(id) });
     },
   );
 }

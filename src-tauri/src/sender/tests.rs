@@ -518,14 +518,14 @@ fn login_connects_and_disconnecting_revokes() {
 
     desk.fake.world().deny_login = true;
     assert!(studio
-        .connect(Some(1), false)
+        .connect(Some(1))
         .unwrap_err()
         .to_string()
         .contains("não foi autorizado"));
     desk.fake.world().deny_login = false;
     desk.fake.world().scope = crate::google::SCOPES[0].into();
     assert!(studio
-        .connect(Some(1), false)
+        .connect(Some(1))
         .unwrap_err()
         .to_string()
         .contains("Faltou uma permissão"));
@@ -533,7 +533,7 @@ fn login_connects_and_disconnecting_revokes() {
     assert!(links().is_empty());
     assert_eq!(studio.vault.get("canal-UC1").unwrap(), None);
 
-    assert_eq!(studio.connect(Some(1), false).unwrap(), Some(1));
+    assert_eq!(studio.connect(Some(1)).unwrap(), Some(1));
     assert_eq!(
         (links()[0].title.as_str(), links()[0].status.as_str()),
         ("Canal de teste", "ok")
@@ -544,9 +544,9 @@ fn login_connects_and_disconnecting_revokes() {
     );
     // Entrar com outro canal não troca o que já estava ligado nem deixa autorização sobrando.
     desk.fake.world().youtube_id = "UC2";
-    assert!(studio.connect(Some(1), false).is_err());
+    assert!(studio.connect(Some(1)).is_err());
     assert_eq!(studio.vault.get("canal-UC2").unwrap(), None);
-    let second = studio.connect(None, false).unwrap().unwrap();
+    let second = studio.connect(None).unwrap().unwrap();
     assert_eq!(links().len(), 2);
 
     assert!(studio.disconnect(second).unwrap().revoked);
@@ -568,7 +568,7 @@ fn giving_up_ends_the_login() {
     let waiting = std::thread::spawn({
         let (studio, done) = (Arc::clone(&desk.studio), Arc::clone(&done));
         move || {
-            let result = studio.connect(Some(1), false);
+            let result = studio.connect(Some(1));
             done.store(true, Ordering::SeqCst);
             result
         }
@@ -698,12 +698,12 @@ fn playlists_need_their_own_permission() {
             .collect::<Vec<_>>()
     };
     // A pessoa desmarcou a caixa na página do Google: o resto funciona igual.
-    desk.studio.connect(Some(1), true).unwrap().unwrap();
+    desk.studio.connect(Some(1)).unwrap().unwrap();
     assert!(!link(&desk).playlists);
     assert!(known(&desk).is_empty());
 
-    desk.fake.world().scope += &format!(" {}", crate::google::PLAYLISTS);
-    desk.studio.connect(Some(1), true).unwrap().unwrap();
+    desk.fake.world().scope += &format!(" {}", crate::google::MANAGE);
+    desk.studio.connect(Some(1)).unwrap().unwrap();
     assert!(link(&desk).playlists);
     assert_eq!(known(&desk), ["Aulas", "Curtos"]);
 

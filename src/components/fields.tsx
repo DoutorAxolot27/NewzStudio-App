@@ -87,7 +87,7 @@ export function PlaylistField({ channelId, value, onChange }: {
               ? "Falta uma permissão do Google para usar as playlists do canal."
               : "Conecte o canal ao YouTube para ver as playlists dele."}
           </span>
-          <Button onClick={() => connect(channelId, true)}>{link ? "Permitir playlists" : "Conectar canal"}</Button>
+          <Button onClick={() => connect(channelId)}>{link ? "Permitir playlists" : "Conectar canal"}</Button>
         </div>
       )}
     </div>

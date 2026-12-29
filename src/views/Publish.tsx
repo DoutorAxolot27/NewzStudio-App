@@ -1,11 +1,11 @@
-import { ArrowRight, Check, FileVideo, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Check, FileVideo, Plus, SlidersHorizontal, Trash2, Tv, Upload as UploadIcon } from "lucide-react";
 import { useState } from "react";
 import { Trash } from "../components/Trash";
 import { UploadCard } from "../components/UploadCard";
 import { Badge, Button, ChannelPicker, IconButton, PageHeader, Segmented, channelStyle } from "../components/ui";
 import { createFromFiles, deleteVideo } from "../lib/actions";
 import { useChannelMap, useNow, useTimeZone, useToday } from "../lib/hooks";
-import { firstSteps, formatDuration, isOpen, missing, presetOf, tellMissing, tellPreset, toPublish, visibilityLabel, when } from "../lib/publish";
+import { formatDuration, isOpen, missing, presetOf, tellMissing, tellPreset, toPublish, visibilityLabel, when } from "../lib/publish";
 import { connect, editPreset, openVideo, useStore } from "../lib/store";
 import type { Video } from "../lib/types";
 
@@ -44,12 +44,11 @@ export function Publish() {
   return (
     <div className="narrow wide">
       <PageHeader title="Publicar">
-        <Button onClick={() => setTrash(true)}>
+        <Button kind="ghost" onClick={() => setTrash(true)}>
           <Trash2 size={15} /> Lixeira
         </Button>
       </PageHeader>
-      <FirstSteps />
-      <Intake />
+      <Intake empty={listed.length === 0} />
       {listed.length > 0 && (
         <div className="kinds">
           <Segmented<Kind>
@@ -94,35 +93,65 @@ export function Publish() {
   );
 }
 
-/** Onde o vídeo entra. A cor é a do canal escolhido: é para lá que ele vai. */
-function Intake() {
+/** Onde o vídeo entra: primeiro o canal, depois o arquivo. Com a lista vazia, ocupa mais espaço. */
+function Intake({ empty }: { empty: boolean }) {
   const channels = useStore((s) => s.channels);
   const publishTo = useStore((s) => s.publishTo);
   const presets = useStore((s) => s.presets);
+  const connections = useStore((s) => s.connections);
   const channel = channels.find((c) => c.id === publishTo) ?? channels[0];
-  if (!channel) return null;
+  if (!channel) {
+    return (
+      <section className="start" aria-label="Começar">
+        <Tv size={30} strokeWidth={1.6} />
+        <h2>Primeiro, conecte seu canal do YouTube</h2>
+        <p className="muted">Você entra na página do Google e escolhe o canal. Só precisa fazer isso uma vez.</p>
+        <Button kind="primary" onClick={() => connect(null)}>
+          <Plus size={16} /> Conectar canal
+        </Button>
+      </section>
+    );
+  }
   const ready = tellPreset(presetOf(presets, channel.id, "video"));
+  const link = connections.find((c) => c.channelId === channel.id);
   return (
     <section className="intake" style={channelStyle(channel)} aria-label="Adicionar vídeo">
-      <div className="intake-call">
-        <div>
-          <h2>Solte o vídeo aqui</h2>
-          <p>Ou escolha no computador. Pode ser mais de um.</p>
-        </div>
-        <Button kind="primary" onClick={() => void createFromFiles(channel.id)}>
-          <FileVideo size={16} /> Escolher vídeo
-        </Button>
-      </div>
-      {channels.length > 1 && (
+      <div className="intake-channel">
+        <h2>Canal</h2>
         <ChannelPicker
           channels={channels}
           value={channel.id}
           onChange={(id) => useStore.setState({ publishTo: id })}
         />
+        <Button kind="ghost" onClick={() => connect(null)}>
+          <Plus size={15} /> Conectar outro canal
+        </Button>
+      </div>
+      {link?.status !== "ok" && (
+        <div className="notice ask">
+          <p>
+            {link
+              ? `A autorização de “${channel.name}” venceu. Conecte de novo para enviar.`
+              : `“${channel.name}” ainda não está conectado ao YouTube. Dá para preparar o vídeo e conectar depois.`}
+          </p>
+          <Button onClick={() => connect(channel.id)}>{link ? "Conectar de novo" : "Conectar"}</Button>
+        </div>
       )}
+      <div className={`drop ${empty ? "tall" : ""}`}>
+        <UploadIcon className="drop-icon" size={empty ? 30 : 24} strokeWidth={1.7} />
+        <div>
+          <h2>Solte o vídeo aqui</h2>
+          <p className="muted">Pode ser mais de um. Nada vai para o YouTube antes de você conferir.</p>
+        </div>
+        <Button kind="primary" onClick={() => void createFromFiles(channel.id)}>
+          <FileVideo size={16} /> Escolher vídeo
+        </Button>
+      </div>
       <div className="intake-preset">
-        <p>{ready ? `Já vêm prontos: ${ready}.` : "Título, descrição e horários que se repetem podem vir prontos."}</p>
-        <Button onClick={() => editPreset({ channelId: channel.id, format: "video" })}>
+        <p className="muted">
+          {ready ? `Já vêm prontos: ${ready}.` : "Título, descrição e horários que se repetem podem vir prontos."}
+        </p>
+        <Button kind="ghost" onClick={() => editPreset({ channelId: channel.id, format: "video" })}>
           <SlidersHorizontal size={15} /> Padrão do canal
         </Button>
       </div>
@@ -162,39 +191,5 @@ function Waiting({ video }: { video: Video }) {
         <Trash2 size={16} />
       </IconButton>
     </li>
-  );
-}
-
-/** Guia até o primeiro vídeo enviado; depois some. */
-function FirstSteps() {
-  const videos = useStore((s) => s.videos);
-  const uploads = useStore((s) => s.uploads);
-  const connections = useStore((s) => s.connections);
-  const channels = useStore((s) => s.channels);
-  const steps = firstSteps(videos, uploads, connections);
-  if (steps.every((step) => step.done)) return null;
-  const current = steps.findIndex((step) => !step.done);
-  return (
-    <section className="first-steps" aria-label="Primeiros passos">
-      <ol>
-        {steps.map((step, index) => (
-          <li key={step.title} className={step.done ? "done" : ""} aria-current={index === current ? "step" : undefined}>
-            <span className="step-mark" aria-hidden="true">
-              {step.done ? <Check size={15} strokeWidth={3} /> : index + 1}
-            </span>
-            <strong>
-              {step.title}
-              {step.done && <span className="sr-only"> (feito)</span>}
-            </strong>
-            <span>{step.text}</span>
-            {index === 0 && !step.done && (
-              <Button kind="primary" onClick={() => connect(channels.length === 1 ? channels[0]!.id : null)}>
-                Conectar canal <ArrowRight size={15} />
-              </Button>
-            )}
-          </li>
-        ))}
-      </ol>
-    </section>
   );
 }

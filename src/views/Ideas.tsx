@@ -40,7 +40,7 @@ export function Ideas() {
 
   return (
     <div className="narrow">
-      <PageHeader title="Ideias" note={planning ? "Anote agora, desenvolva depois." : "Anote agora. Quando o vídeo estiver gravado, prepare para publicar."} />
+      <PageHeader title="Ideias" note={planning ? "Anote agora, desenvolva depois." : "Um bloco de notas para os vídeos que você ainda vai gravar."} />
       {channels.length === 0 ? (
         <Empty title="Crie um canal primeiro">
           <p>Toda ideia pertence a um canal.</p>
@@ -58,12 +58,21 @@ export function Ideas() {
             autoFocus
           />
           <div className="capture-foot">
-            <ChannelPicker compact channels={channels} value={channelId ?? 0} onChange={setPicked} />
+            {channels.length > 1 && (
+              <ChannelPicker compact channels={channels} value={channelId ?? 0} onChange={setPicked} />
+            )}
             <Button kind="primary" type="submit" disabled={!title.trim() || busy}>
               <Plus size={16} /> Guardar
             </Button>
           </div>
         </form>
+      )}
+      {ideas.length === 0 && channels.length > 0 && !planning && (
+        <ol className="plain-steps idea-steps">
+          <li>Escreva a ideia do vídeo ali em cima. Ela fica guardada só aqui, para você não esquecer.</li>
+          <li>Clique na ideia para anotar os detalhes.</li>
+          <li>Quando o vídeo estiver gravado, clique em <strong>Já gravei</strong>. Ele vai para a tela Publicar.</li>
+        </ol>
       )}
       {ideas.length > 0 && <p className="muted small">{plural(ideas.length, "ideia guardada", "ideias guardadas")}</p>}
       <ul className="ideas">
@@ -91,7 +100,7 @@ export function Ideas() {
                 }
               }}
             >
-              {planning ? "Roteirizar" : "Preparar vídeo"} <ArrowRight size={15} />
+              {planning ? "Roteirizar" : "Já gravei"} <ArrowRight size={15} />
             </Button>
           </li>
         ))}

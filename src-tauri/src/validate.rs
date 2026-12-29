@@ -118,18 +118,6 @@ pub fn playlists(values: &[String]) -> Result<Vec<String>> {
     Ok(out)
 }
 
-pub fn time_zone(value: &str) -> Result<String> {
-    let valid = (1..=64).contains(&value.len())
-        && value
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"/_+-".contains(&b));
-    if valid {
-        Ok(value.to_owned())
-    } else {
-        Err(AppError::invalid("Fuso horário inválido."))
-    }
-}
-
 /// Remove vazias e repetidas e aplica a contagem do YouTube: tags com espaço
 /// custam dois caracteres a mais e cada separador conta um.
 pub fn tags(values: &[String]) -> Result<Vec<String>> {
@@ -217,15 +205,11 @@ mod tests {
     }
 
     #[test]
-    fn colors_and_zones() {
+    fn colors() {
         assert_eq!(color("#A45FC0").unwrap(), "#a45fc0");
         for bad in ["a45fc0", "#a45fc", "#a45fcg", "#ééé", "red"] {
             assert!(color(bad).is_err(), "{bad}");
         }
-        assert!(time_zone("America/Sao_Paulo").is_ok());
-        assert!(time_zone("Etc/GMT+3").is_ok());
-        assert!(time_zone("").is_err());
-        assert!(time_zone("a b").is_err());
     }
 
     #[test]

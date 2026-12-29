@@ -1,19 +1,9 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { dayOf, isTimeZone } from "./dates";
+import { dayOf } from "./dates";
 import { openSaves, saveAll, settled, toast, useStore } from "./store";
 
-/** Fuso deste computador. */
-export const systemTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
-
-/** Fuso configurado; usa o do computador se não houver um ou se o nome gravado não for reconhecido. */
-export function useTimeZone(): string {
-  const timeZone = useStore((s) => s.settings.timeZone);
-  return useMemo(
-    () => (timeZone !== "system" && isTimeZone(timeZone) ? timeZone : systemTimeZone()),
-    [timeZone],
-  );
-}
+const systemTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 // Um único relógio para o aplicativo inteiro, que avança a cada meio minuto.
 let current = new Date();
@@ -40,7 +30,10 @@ function subscribe(listener: () => void) {
 
 export const useNow = () => useSyncExternalStore(subscribe, () => current);
 
-/** Dia de hoje no fuso configurado; só atualiza a tela quando o dia vira. */
+/** Fuso deste computador. Se ele mudar com o aplicativo aberto, como em uma viagem, as telas acompanham. */
+export const useTimeZone = () => useSyncExternalStore(subscribe, systemTimeZone);
+
+/** Dia de hoje no fuso do computador; só atualiza a tela quando o dia vira. */
 export function useToday(): string {
   const timeZone = useTimeZone();
   return useSyncExternalStore(subscribe, () => dayOf(current, timeZone));

@@ -2,7 +2,7 @@
 
 Aplicativo de Windows para enviar e organizar vídeos de vários canais do YouTube. Solte o arquivo, confira o título e quem pode ver, e envie. Tudo fica no seu computador: não há servidor, conta própria nem anúncio.
 
-Esta é a **versão 0.2.2**. O que vem depois está em [PLANO.md](PLANO.md), e as regras do produto em [NewzStudio-v0.2.md](NewzStudio-v0.2.md).
+Esta é a **versão 0.2.4**. O que vem depois está em [PLANO.md](PLANO.md), e as regras do produto em [NewzStudio-v0.2.md](NewzStudio-v0.2.md).
 
 ## Começar
 
@@ -16,17 +16,17 @@ Esta é a **versão 0.2.2**. O que vem depois está em [PLANO.md](PLANO.md), e a
 - **Padrão do canal:** começo e fim do título, descrição, tags, horários e o que mais se repete já vêm prontos em cada vídeo novo, com um padrão para vídeos longos e outro para Shorts.
 - **Shorts e vídeos longos** separados em abas. O aplicativo mede o arquivo e avisa quando ele não combina com o tipo escolhido.
 - **Agendar com um clique** nos horários de costume, sem repetir o de outro vídeo do canal.
-- **Playlists:** marque as que já existem no canal, e o vídeo entra nelas depois do envio. Pede uma permissão a mais, só a quem quiser usar.
-- **Lixeira:** excluir um vídeo daqui pode ser desfeito por 30 dias. O arquivo e o que está no YouTube não mudam.
+- **Playlists:** marque as que já existem no canal, e o vídeo entra nelas depois do envio.
+- **Lixeira:** excluir um vídeo daqui pode ser desfeito por 30 dias. O arquivo e o que está no YouTube não mudam, e a lixeira mostra quais vídeos continuam lá.
 - **Envio:** mostra o andamento, dá para pausar, continua de onde parou se a internet cair ou o aplicativo fechar, e confere o canal antes de cada vídeo.
 - **Vários canais:** cada um com a foto que tem no YouTube, a própria autorização, cor e modelos de descrição.
-- **Visão geral e Calendário:** o que está marcado para as próximas semanas, atrasados e tarefas.
-- **Ideias:** anotar rápido e preparar depois.
-- **Planejamento, se quiser:** em Configurações, ligue "Mostrar roteiro, etapas de produção e projetos" para ter roteiro, kanban e projetos com vídeos em vários canais.
+- **Calendário:** os vídeos por mês ou semana, no horário do computador. Arraste para mudar de dia.
+- **Visão geral:** os próximos vídeos, os atrasados e as tarefas. Com mais de um canal, mostra também as próximas quatro semanas de cada um.
+- **Ideias:** um bloco de notas para os vídeos que você ainda vai gravar.
 - **Busca**, **cópia de segurança diária**, exportação e importação.
 - Tema claro, escuro ou o do computador.
 
-Atalhos: `Ctrl+K` busca, `Ctrl+N` cria um vídeo, `Esc` fecha a janela. Na Produção, `Alt+←` e `Alt+→` mudam a etapa do cartão selecionado.
+Atalhos: `Ctrl+K` busca, `Ctrl+N` cria um vídeo, `Esc` fecha a janela. Quem já usava o planejamento (roteiro, kanban e projetos) continua com ele: na Produção, `Alt+←` e `Alt+→` mudam a etapa do cartão selecionado.
 
 ## Limitações
 
@@ -67,6 +67,7 @@ npm run tauri dev      # abre em modo de desenvolvimento
 npm test               # testes da interface
 npm run test:rust      # testes do backend, com um YouTube falso local
 npm run app            # gera só o .exe, em src-tauri\target\release
+npm run abrir          # troca o programa instalado pelo recém-compilado e abre, sem instalador
 npm run instalador     # gera também o instalador, em src-tauri\target\release\bundle\nsis
 npm run test:e2e       # testa o .exe de verdade (feche o NewzStudio antes)
 ```

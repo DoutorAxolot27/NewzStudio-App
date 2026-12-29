@@ -4,7 +4,6 @@ import {
   addMonths,
   dayOf,
   daysBetween,
-  isTimeZone,
   monthGrid,
   relativeDay,
   timeOf,
@@ -43,11 +42,6 @@ describe("fusos", () => {
       const instant = toInstant("2026-07-10", "09:15", zone);
       expect([dayOf(instant, zone), timeOf(instant, zone)]).toEqual(["2026-07-10", "09:15"]);
     }
-  });
-
-  it("reconhece nomes de fuso", () => {
-    expect(isTimeZone(SP)).toBe(true);
-    expect(isTimeZone("Marte/Olympus")).toBe(false);
   });
 });
 

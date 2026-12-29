@@ -10,7 +10,7 @@ src/                    React + TypeScript
   lib/actions.ts        toda ação que grava no banco ou pede algo ao backend
   lib/api.ts            chamadas tipadas aos comandos do Tauri
   lib/publish.ts        o que falta para enviar e como contar cada envio
-  lib/dates.ts          fusos e dias; nunca use getDate()/setDate() nas telas
+  lib/dates.ts          dias e horários, sempre no fuso do computador; nunca use getDate()/setDate() nas telas
   lib/hooks.ts          relógio único, salvamento automático e fechamento seguro
   lib/search.ts         busca sem acentos
   lib/sort.ts           arrastar para reordenar listas
@@ -34,6 +34,7 @@ src-tauri/
   src/copies.rs         cópias de segurança em arquivo
   src/transfer.rs       exportação e importação em JSON
 scripts/compilar.mjs    compilação final, sem caminhos deste computador
+scripts/abrir.mjs       troca o programa instalado pelo recém-compilado e abre, sem instalador
 e2e/                    controla o .exe real com dados temporários e um Google falso
 ```
 
@@ -49,11 +50,12 @@ e2e/                    controla o .exe real com dados temporários e um Google 
 - A contagem de tags também existe nos dois lados (`text.ts` e `validate.rs`), e o jeito de vestir o título também (`dressTitle` em `publish.ts` e `retitle` em `presets.rs`).
 - Um vídeo excluído fica em `videos` com `deleted_at`. Toda consulta de vídeos em uso precisa de `deleted_at IS NULL`.
 - Mudar o padrão do canal nunca troca o que a pessoa escreveu: só o que ainda está igual ao padrão anterior.
-- `youtube.force-ssl` só é pedido a quem marca as playlists. Quem não quer continua com as duas permissões de sempre.
+- Conectar pede sempre as três permissões, incluindo `youtube.force-ssl`, por decisão do dono em 29/12/2026. Quem recusar a terceira só fica sem as playlists. Usar essa permissão para algo novo (mudar ou apagar no canal) exige atualizar antes a janela de conectar e `docs/PRIVACIDADE.md`.
 - Todo texto de tela é em português do Brasil.
 - O aplicativo é para qualquer pessoa: nada de canais, nomes, contas ou caminhos de alguém no código, nos testes ou no banco inicial. Só o crédito à EMGN, ao EMGN Studio e à APSO Studio pode aparecer. Nos testes, use canais inventados.
 - A tela não recebe caminhos completos, a não ser o da prévia, e nunca os mostra.
-- Simples por padrão: roteiro, etapas e projetos só aparecem com `settings.planning`.
+- Simples por padrão: roteiro, etapas e projetos só aparecem com `settings.planning`. Desde a 0.2.3, só quem já usava tem a opção, e apenas para desligar.
+- Nada de credencial, fuso ou outra coisa de desenvolvedor em Configurações. A credencial própria fica na janela de conectar.
 - Não invente dados, respostas da API nem sucesso.
 - Credencial, autorizações e endereços de sessão ficam só no cofre (`vault.rs`): nunca no Git, nos logs, no banco, na exportação ou em um aviso.
 - A tela só muda o estado de um envio pelo aviso `envio-mudou`, nunca pela resposta de um comando, que pode chegar atrasada.

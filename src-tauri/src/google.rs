@@ -17,13 +17,13 @@ use ureq::http::Response;
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 use ureq::{Agent, Body, SendBody};
 
-/// Enviar vídeos e thumbnails, e ler qual é o canal e como o vídeo ficou. Nada além disso.
+/// Enviar vídeos e thumbnails, e ler qual é o canal e como o vídeo ficou. Sem elas, nada funciona.
 pub const SCOPES: [&str; 2] = [
     "https://www.googleapis.com/auth/youtube.upload",
     "https://www.googleapis.com/auth/youtube.readonly",
 ];
-/// Pedida só a quem quer usar playlists. O Google não tem uma permissão menor para isso.
-pub const PLAYLISTS: &str = "https://www.googleapis.com/auth/youtube.force-ssl";
+/// Gerenciar o canal. Também é pedida sempre, mas quem a recusar só fica sem as playlists.
+pub const MANAGE: &str = "https://www.googleapis.com/auth/youtube.force-ssl";
 /// O YouTube devolve até 50 por página.
 const PLAYLIST_PAGES: usize = 10;
 
@@ -402,20 +402,16 @@ impl Google {
 
     // Login ------------------------------------------------------------------
 
-    pub fn begin(&self, client: &Client, port: u16, playlists: bool) -> Result<Pending> {
+    pub fn begin(&self, client: &Client, port: u16) -> Result<Pending> {
         let verifier = random()?;
         let state = random()?;
         let redirect = format!("http://127.0.0.1:{port}");
         let challenge = BASE64_URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
-        let mut scopes = SCOPES.to_vec();
-        if playlists {
-            scopes.push(PLAYLISTS);
-        }
         let query = form(&[
             ("client_id", &client.client_id),
             ("redirect_uri", &redirect),
             ("response_type", "code"),
-            ("scope", &scopes.join(" ")),
+            ("scope", &format!("{} {MANAGE}", SCOPES.join(" "))),
             ("code_challenge", &challenge),
             ("code_challenge_method", "S256"),
             ("state", &state),
@@ -455,7 +451,7 @@ impl Google {
             (Some(refresh), Some(access)) => Ok(Grant {
                 refresh: refresh.into(),
                 access: access.into(),
-                playlists: granted(PLAYLISTS),
+                playlists: granted(MANAGE),
             }),
             _ => Err(Failure::unexpected()),
         }
@@ -882,7 +878,7 @@ mod tests {
             client_id: "a b".into(),
             client_secret: "segredo".into(),
         };
-        let pending = google.begin(&client, 5123, false).unwrap();
+        let pending = google.begin(&client, 5123).unwrap();
         assert!(pending
             .url
             .starts_with("https://accounts.google.com/o/oauth2/v2/auth?client_id=a%20b&"));
@@ -890,6 +886,8 @@ mod tests {
             "redirect_uri=http%3A%2F%2F127.0.0.1%3A5123&",
             "code_challenge_method=S256",
             "youtube.upload%20https%3A%2F%2F",
+            "youtube.readonly%20https%3A%2F%2F",
+            "youtube.force-ssl&",
             "access_type=offline",
         ] {
             assert!(pending.url.contains(part), "{part}");
@@ -897,10 +895,7 @@ mod tests {
         // O segredo e o código de conferência nunca passam pelo navegador.
         assert!(!pending.url.contains("segredo") && !pending.url.contains(&pending.verifier));
         assert!((43..=128).contains(&pending.verifier.len()));
-        // A permissão maior só é pedida a quem quer playlists.
-        assert!(!pending.url.contains("force-ssl"));
-        let other = google.begin(&client, 5123, true).unwrap();
-        assert!(other.url.contains("youtube.force-ssl&"));
+        let other = google.begin(&client, 5123).unwrap();
         assert_ne!(pending.state, other.state);
     }
 

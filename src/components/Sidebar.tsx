@@ -15,13 +15,13 @@ import { go, search, useStore, type View } from "../lib/store";
 type Item = { view: View; label: string; icon: LucideIcon; planning?: boolean };
 
 const ITEMS: Item[] = [
+  { view: "canais", label: "Canais", icon: Tv },
   { view: "publicar", label: "Publicar", icon: Upload },
-  { view: "inicio", label: "Visão geral", icon: LayoutGrid },
   { view: "calendario", label: "Calendário", icon: CalendarDays },
+  { view: "inicio", label: "Visão geral", icon: LayoutGrid },
   { view: "ideias", label: "Ideias", icon: Lightbulb },
   { view: "producao", label: "Produção", icon: Kanban, planning: true },
   { view: "projetos", label: "Projetos", icon: FolderOpen, planning: true },
-  { view: "canais", label: "Canais", icon: Tv },
 ];
 
 export function Mark() {

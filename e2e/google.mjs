@@ -18,6 +18,8 @@ export const SECRETS = ["segredo-de-teste", "renova-", "acesso-", "/sessao/"];
 export async function fakeGoogle() {
   const world = {
     youtubeId: "UC1", title: "Canal de teste", titles: {}, granted: new Set(), deny: false, offline: false,
+    /** A pessoa desmarca a permissão de gerenciar o canal na página do Google. */
+    untick: false,
     /** Bytes por segundo que aceita receber; 0 não limita. */
     rate: 0,
     refuse: null, refuseThumb: null, refusePlaylist: null,
@@ -104,8 +106,7 @@ export async function fakeGoogle() {
       check(get("redirect_uri").startsWith("http://127.0.0.1:"), "o retorno do login não é deste computador");
       world.challenge = get("code_challenge");
       world.asked = get("scope");
-      const extra = world.asked.split(" ").filter((scope) => !BASIC.includes(scope));
-      check(BASIC.every((scope) => world.asked.includes(scope)) && extra.every((scope) => scope === MANAGE), "permissão a mais");
+      check(world.asked === [...BASIC, MANAGE].join(" "), "permissões diferentes das três combinadas");
       const result = world.deny ? "error=access_denied" : "code=codigo";
       return send(response, 302, undefined, { location: `${get("redirect_uri")}/?state=${get("state")}&${result}` });
     }
@@ -118,7 +119,7 @@ export async function fakeGoogle() {
         refresh = `renova-${world.youtubeId}`;
         world.granted.add(refresh);
         world.titles[world.youtubeId] = world.title;
-        world.scopes[refresh] = world.asked;
+        world.scopes[refresh] = world.untick ? BASIC.join(" ") : world.asked;
       }
       if (!world.granted.has(refresh)) return send(response, 400, { error: "invalid_grant" });
       const access = refresh.replace("renova", "acesso");

@@ -1,8 +1,8 @@
 # NewzStudio — especificação para Claude Code / Codex
-Versão 0.2.2 • Revisada • 23/12/2026
+Versão 0.2.4 • Revisada • 29/12/2026
 
 ## Objetivo
-Aplicativo desktop, local-first e simples, para qualquer pessoa **enviar vídeos** aos próprios canais e organizar o que vem depois. O centro é: escolher o arquivo, conferir e enviar. Ideias, calendário e visão geral ajudam; roteiro, etapas de produção e projetos existem, mas ficam escondidos até a pessoa ligar em Configurações. Começa no Windows e no YouTube; outras plataformas, Mac e Linux vêm depois.
+Aplicativo desktop, local-first e simples, para qualquer pessoa **enviar vídeos** aos próprios canais e organizar o que vem depois. O centro é: escolher o arquivo, conferir e enviar. Ideias, calendário e visão geral ajudam; roteiro, etapas de produção e projetos existem, mas só aparecem para quem já usava antes da 0.2.3. Começa no Windows e no YouTube; outras plataformas, Mac e Linux vêm depois.
 
 O aplicativo distribuído nunca traz canais, nomes, contas, caminhos nem textos de quem o criou ou compilou. A única exceção é o crédito à EMGN, ao EMGN Studio e à APSO Studio. Quem abre encontra tudo vazio, e a interface não mostra caminhos completos de pastas.
 
@@ -23,13 +23,13 @@ Aceitar várias contas Google e vários canais por conta, sem limite artificial 
 A partir da 0.3, um vídeo pode ir a mais de uma plataforma. Cada destino tem conexão, limites, envio e resultado próprios, e a falha de um não afeta os outros. Usar só APIs oficiais; onde não houver, oferecer copiar o texto e abrir o site, sem pedir senha, copiar cookies nem automatizar o navegador. O que cada plataforma permite está no [PLANO](PLANO.md), com as fontes.
 
 ## Interface
-Sidebar: Publicar, Visão geral, Calendário, Ideias, Canais, Configurações. Com o planejamento ligado, também Produção (kanban) e Projetos. Tema claro/escuro, português BR, identidade verde neutra no tema claro e cinza neutro, sem verde, no escuro, com cores configuráveis por canal. Kanban de vídeos: ideia → roteiro → gravação → edição → revisão → pronto → enviado → publicado. Sem o planejamento, tudo entre a ideia e o envio aparece como "A publicar". "Enviado" e "publicado" passam sozinhos depois do envio e também podem ser marcados à mão. Calendário mensal/semanal com horário, no fuso do computador por padrão.
+Sidebar: Canais, Publicar, Calendário, Visão geral, Ideias, Configurações. Com o planejamento ligado, também Produção (kanban) e Projetos; desde a 0.2.3, a opção só aparece para quem já usava, e apenas para desligar. Configurações não mostra credencial, fuso nem outros detalhes técnicos. Visão geral mostra os próximos vídeos e as tarefas, e a grade de quatro semanas só com mais de um canal. Tema claro/escuro, português BR, identidade verde neutra no tema claro e cinza neutro, sem verde, no escuro, com cores configuráveis por canal. Kanban de vídeos: ideia → roteiro → gravação → edição → revisão → pronto → enviado → publicado. Sem o planejamento, tudo entre a ideia e o envio aparece como "A publicar". "Enviado" e "publicado" passam sozinhos depois do envio e também podem ser marcados à mão. Calendário mensal/semanal com horário, sempre no fuso do computador.
 
 Tela Publicar: canal com nome confirmado no YouTube, arquivo local escolhido ou solto na janela, preview do vídeo e da thumbnail, título (até 100 caracteres), descrição (até 5.000), tags (até 500 no total), categoria, idioma, público infantil (decisão explícita do usuário), declaração de conteúdo alterado/sintético quando aplicável, privacidade, horário. Shorts é uma intenção editorial; classificação final depende do YouTube. O arquivo é medido na tela, para separar Shorts de vídeos longos e avisar quando não combina com o tipo escolhido. Exibir resumo e exigir confirmação explícita antes de enviar. Privado por padrão. Título e descrição não aceitam `<` nem `>`. Não inferir público infantil pelo estilo de animação. Templates por canal com links, créditos e descrição editáveis.
 
 Padrão do canal: um para vídeos longos e outro para Shorts, com começo e fim do título, descrição, tags, categoria, idioma, visibilidade, público infantil, playlists e horários de costume. Vale para vídeos novos e, se a pessoa quiser, para os que esperam envio, sem trocar o que ela escreveu. A resposta sobre público infantil só vem do padrão quando a própria pessoa a escolheu, e aparece na confirmação do envio.
 
-Excluir um vídeo não pergunta nada, porque pode ser desfeito: ele fica 30 dias na lixeira. Apagar de vez e apagar uma cópia de segurança pedem confirmação. Nada disso muda o arquivo do computador nem o YouTube.
+Excluir um vídeo não pergunta nada, porque pode ser desfeito: ele fica 30 dias na lixeira. Apagar de vez e apagar uma cópia de segurança pedem confirmação. Nada disso muda o arquivo do computador nem o YouTube; o aviso e a lixeira dizem quando o vídeo continua lá e levam ao Studio.
 
 Tela final e cards não existem na API do YouTube. O aplicativo não simula: depois do envio, explica os passos e abre o Studio.
 
@@ -47,7 +47,7 @@ Criadas na fase 0.1:
 - drafts: video_id (um por vídeo), description, tags_json, language.
 - tasks: id, video_id opcional, title, done, due_on, created_at.
 - templates: id, channel_id, name, description, links, credits, tags_json.
-- settings: key, value (tema, fuso, início da semana, planejamento).
+- settings: key, value (tema, início da semana, planejamento).
 
 Acrescentadas na fase 0.2:
 - drafts ganha category, visibility, made_for_kids (vazio até a pessoa responder) e synthetic.
@@ -62,10 +62,10 @@ Acrescentadas na fase 0.2.1:
 
 Credencial, autorizações e endereços de sessão ficam só no cofre do sistema.
 
-Usar migrations, chaves estrangeiras, transações, cópia de segurança antes de migrar e backup/exportação JSON sem credenciais. Sessões de upload são sensíveis e devem ficar protegidas. Datas em UTC no banco, exibidas no fuso configurado.
+Usar migrations, chaves estrangeiras, transações, cópia de segurança antes de migrar e backup/exportação JSON sem credenciais. Sessões de upload são sensíveis e devem ficar protegidas. Datas em UTC no banco, exibidas no fuso do computador.
 
 ## Google OAuth e APIs
-Criar projeto Google Cloud e configurar consentimento OAuth para aplicativo desktop; ativar YouTube Data API v3 e, futuramente, Analytics API. Abrir navegador do sistema, usar authorization code com PKCE quando suportado, state aleatório e callback loopback. Nunca solicitar senha Google, usar cookies copiados ou automação de navegador. Usar escopos mínimos por fase: `youtube.upload` e `youtube.readonly` na 0.2 (enviar, trocar thumbnail e identificar o canal); `youtube.force-ssl` só para quem marcar as playlists, a partir da 0.2.1, e para quem quiser mudar vídeos já enviados, na 0.5, porque `playlistItems.insert` e `videos.update` não aceitam `youtube.upload`. Quem não usa playlists nunca vê o pedido, e as conexões antigas continuam valendo. O aplicativo desktop é um cliente público: usar sempre PKCE e não tratar o client secret como segredo. Com a tela de consentimento em modo "Testing", a autorização expira em 7 dias; tratar isso como reconexão normal e publicar a tela antes do uso diário. Consultar channels.list(mine=true), associar credencial ao ID retornado e confirmar identidade antes de cada upload. Se canal de marca não aparecer, orientar autorização oficial; não contornar permissões. Permitir revogar/desconectar. Tokens no Windows Credential Manager ou cofre equivalente. Não registrar tokens, segredos, URLs de sessão ou dados pessoais nos logs. Configuração OAuth, verificação e limites dependem do projeto real; não prometer acesso irrestrito.
+Criar projeto Google Cloud e configurar consentimento OAuth para aplicativo desktop; ativar YouTube Data API v3 e, futuramente, Analytics API. Abrir navegador do sistema, usar authorization code com PKCE quando suportado, state aleatório e callback loopback. Nunca solicitar senha Google, usar cookies copiados ou automação de navegador. Usar escopos mínimos por fase: `youtube.upload` e `youtube.readonly` na 0.2 (enviar, trocar thumbnail e identificar o canal); `youtube.force-ssl` para as playlists e, na 0.5, para mudar vídeos já enviados, porque `playlistItems.insert` e `videos.update` não aceitam `youtube.upload`. Desde a 0.2.4, conectar pede as três de uma vez; quem recusar a última só fica sem as playlists, e as conexões antigas continuam valendo. O aplicativo desktop é um cliente público: usar sempre PKCE e não tratar o client secret como segredo. Com a tela de consentimento em modo "Testing", a autorização expira em 7 dias; tratar isso como reconexão normal e publicar a tela antes do uso diário. Consultar channels.list(mine=true), associar credencial ao ID retornado e confirmar identidade antes de cada upload. Se canal de marca não aparecer, orientar autorização oficial; não contornar permissões. Permitir revogar/desconectar. Tokens no Windows Credential Manager ou cofre equivalente. Não registrar tokens, segredos, URLs de sessão ou dados pessoais nos logs. Configuração OAuth, verificação e limites dependem do projeto real; não prometer acesso irrestrito.
 
 ## Fluxo de publicação
 1. Validar arquivo e metadados, conexão, canal e consentimento; mostrar resumo.
@@ -108,6 +108,8 @@ Testes unitários de validação, estados e horários; integração SQLite e pro
 - https://support.google.com/adsense/answer/9724
 
 ## Histórico
+- 0.2.4 (29/12/2026): conectar pede todas as permissões de uma vez e explica os passos na página do Google.
+- 0.2.3 (29/12/2026): telas reorganizadas a pedido de quem usa; fuso sempre o do computador; credencial e planejamento fora de Configurações; lixeira diz o que continua no YouTube.
 - 0.2.1 (23/12/2026): padrão do canal, abas de Shorts, horários prontos, lixeira e playlists, adiantadas da 0.5 com permissão opcional. Tela final e cards conferidos na documentação oficial: sem API.
 - 0.2.2 (23/12/2026): janela de conectar mais curta; a ajuda sobre o aviso do Google fica recolhida e aparece durante a espera.
 - 0.2, simplificação (22/12/2026): publicação no centro e planejamento opcional; dados pessoais retirados; login e envio real adiantados da 0.3 e da 0.4, no lugar da fila de demonstração; instalador adiantado da 0.5; várias plataformas, Mac e Linux incluídos no roadmap.

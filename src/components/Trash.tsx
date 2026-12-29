@@ -1,6 +1,6 @@
-import { RotateCcw, Trash2 } from "lucide-react";
+import { ExternalLink, RotateCcw, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { emptyTrash, listTrash, restoreVideo } from "../lib/actions";
+import { emptyTrash, listTrash, openUpload, restoreVideo } from "../lib/actions";
 import { dayOf, relativeDay } from "../lib/dates";
 import { useChannelMap, useTimeZone, useToday } from "../lib/hooks";
 import { plural } from "../lib/text";
@@ -38,8 +38,9 @@ function TrashList() {
   return (
     <div className="form trash">
       <p className="muted">
-        Cada vídeo fica aqui por 30 dias e depois some. Excluir aqui não apaga o arquivo do computador nem o que está no
-        YouTube.
+        Cada vídeo fica aqui por 30 dias e depois some. Excluir aqui não apaga o arquivo do computador.
+        {videos.some((v) => v.uploadId !== null) &&
+          " Também não apaga do YouTube: para apagar lá, abra o vídeo no YouTube Studio."}
       </p>
       <ul>
         {videos.map((video) => (
@@ -47,8 +48,16 @@ function TrashList() {
             <Badge channel={channels.get(video.channelId)} />
             <span className="waiting-text">
               <strong>{video.title}</strong>
-              <span className="muted small">Excluído {relativeDay(dayOf(video.deletedAt, timeZone), today)}</span>
+              <span className="muted small">
+                Excluído {relativeDay(dayOf(video.deletedAt, timeZone), today)}
+                {video.uploadId !== null && ", mas continua no YouTube"}
+              </span>
             </span>
+            {video.uploadId !== null && (
+              <Button aria-label={`Abrir ${video.title} no YouTube Studio`} onClick={() => void openUpload(video.uploadId!, "studio")}>
+                <ExternalLink size={14} /> Studio
+              </Button>
+            )}
             <Button aria-label={`Recuperar ${video.title}`} onClick={() => void restoreVideo(video.id).then(refresh)}>
               <RotateCcw size={14} /> Recuperar
             </Button>

@@ -95,10 +95,10 @@ export const api = {
   chooseCredential: () => invoke<GoogleState | null>("google_credential"),
   removeCredential: () => invoke<GoogleState>("google_credential_remove"),
   /** Sem canal, cria um a partir do que a pessoa escolher no Google. `null` se ela desistir. */
-  connect: (channelId: number | null, playlists: boolean) =>
+  connect: (channelId: number | null) =>
     invoke<{ id: number; channels: Channel[]; connections: Connection[]; playlists: Playlist[] } | null>(
       "channel_connect",
-      { channelId, playlists },
+      { channelId },
     ),
   /** Busca no YouTube as playlists do canal e devolve as de todos. */
   syncPlaylists: (id: number) => invoke<Playlist[]>("channel_playlists", { id }),

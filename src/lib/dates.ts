@@ -1,5 +1,5 @@
 /**
- * Datas: o banco guarda instantes em UTC; a tela usa o fuso configurado.
+ * Datas: o banco guarda instantes em UTC; a tela usa o fuso do computador.
  * Um dia do calendário é uma chave "AAAA-MM-DD", sem fuso.
  */
 import type { WeekStart } from "./types";
@@ -24,15 +24,6 @@ function wallClock(timeZone: string) {
     wallClocks.set(timeZone, format);
   }
   return format;
-}
-
-export function isTimeZone(timeZone: string) {
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone });
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 function parts(instant: Date | string, timeZone: string) {
