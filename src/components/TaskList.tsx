@@ -6,6 +6,7 @@ import { useChannelMap, useToday } from "../lib/hooks";
 import { openVideo, useStore } from "../lib/store";
 import type { Task } from "../lib/types";
 import { Badge, IconButton } from "./ui";
+import { t } from "../lib/i18n";
 
 /** Com `videoId`, mostra as tarefas daquele vídeo. Sem ele, todas as abertas e as feitas agora. */
 export function TaskList({ videoId }: { videoId?: number }) {
@@ -43,8 +44,8 @@ export function TaskList({ videoId }: { videoId?: number }) {
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           maxLength={200}
-          placeholder="Nova tarefa"
-          aria-label="Nova tarefa"
+          placeholder={t("Nova tarefa")}
+          aria-label={t("Nova tarefa")}
         />
         <input
           type="date"
@@ -52,14 +53,14 @@ export function TaskList({ videoId }: { videoId?: number }) {
           min="2020-01-01"
           max="2100-12-31"
           onChange={(e) => setDueOn(e.target.value)}
-          aria-label="Prazo da tarefa"
+          aria-label={t("Prazo da tarefa")}
         />
-        <IconButton label="Adicionar tarefa" type="submit" disabled={!title.trim() || busy}>
+        <IconButton label={t("Adicionar tarefa")} type="submit" disabled={!title.trim() || busy}>
           <Plus size={17} />
         </IconButton>
       </form>
       {visible.length === 0 ? (
-        <p className="muted tasks-empty">Nenhuma tarefa aberta.</p>
+        <p className="muted tasks-empty">{t("Nenhuma tarefa aberta.")}</p>
       ) : (
         <ul>
           {visible.map((task) => (
@@ -95,10 +96,10 @@ function TaskRow({ task, showVideo, onToggle }: {
       {video && (
         <button type="button" className="task-video" onClick={() => openVideo(video.id)} title={video.title}>
           <Badge channel={channels.get(video.channelId)} size="sm" />
-          <span className="sr-only">Abrir {video.title}</span>
+          <span className="sr-only">{t("Abrir {title}", { title: video.title })}</span>
         </button>
       )}
-      <IconButton label={`Excluir tarefa ${task.title}`} className="reveal" onClick={() => void deleteTask(task.id)}>
+      <IconButton label={t("Excluir tarefa {title}", { title: task.title })} className="reveal" onClick={() => void deleteTask(task.id)}>
         <X size={15} />
       </IconButton>
     </li>

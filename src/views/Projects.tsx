@@ -4,8 +4,8 @@ import { Badge, Button, Confirm, Empty, Field, IconButton, Modal, ModalHeader, P
 import { createProject, deleteProject, updateProject } from "../lib/actions";
 import { statusLabel } from "../lib/publish";
 import { compose, openVideo, useStore } from "../lib/store";
-import { plural } from "../lib/text";
 import type { Project } from "../lib/types";
+import { plural, t } from "../lib/i18n";
 
 export function Projects() {
   const projects = useStore((s) => s.projects);
@@ -15,14 +15,14 @@ export function Projects() {
 
   return (
     <>
-      <PageHeader title="Projetos" note="Um projeto, vários vídeos: reaproveite a ideia, não o vídeo inteiro.">
+      <PageHeader title={t("Projetos")} note={t("Um projeto, vários vídeos: reaproveite a ideia, não o vídeo inteiro.")}>
         <Button kind="primary" onClick={() => setForm("new")}>
-          <Plus size={16} /> Novo projeto
+          <Plus size={16} /> {t("Novo projeto")}
         </Button>
       </PageHeader>
       {project ? (
         <div className="split">
-          <nav className="split-list" aria-label="Projetos">
+          <nav className="split-list" aria-label={t("Projetos")}>
             {projects.map((p) => (
               <ProjectItem key={p.id} project={p} active={p.id === project.id} onSelect={setSelected} />
             ))}
@@ -30,13 +30,13 @@ export function Projects() {
           <Detail key={project.id} project={project} onEdit={() => setForm(project)} />
         </div>
       ) : (
-        <Empty title="Nenhum projeto ainda">
-          Um jogo, uma viagem ou uma série pode virar um vídeo diferente em cada canal.
+        <Empty title={t("Nenhum projeto ainda")}>
+          {t("Um jogo, uma viagem ou uma série pode virar um vídeo diferente em cada canal.")}
         </Empty>
       )}
       {form && (
-        <Modal label={form === "new" ? "Novo projeto" : "Editar projeto"} onClose={() => setForm(null)}>
-          <ModalHeader title={form === "new" ? "Novo projeto" : "Editar projeto"} />
+        <Modal label={form === "new" ? t("Novo projeto") : t("Editar projeto")} onClose={() => setForm(null)}>
+          <ModalHeader title={form === "new" ? t("Novo projeto") : t("Editar projeto")} />
           <ProjectForm project={form === "new" ? null : form} onSaved={setSelected} />
         </Modal>
       )}
@@ -68,10 +68,10 @@ function Detail({ project, onEdit }: { project: Project; onEdit: () => void }) {
     <section className="split-detail" aria-label={project.title}>
       <header className="detail-header">
         <h2>{project.title}</h2>
-        <IconButton label="Editar projeto" onClick={onEdit}>
+        <IconButton label={t("Editar projeto")} onClick={onEdit}>
           <Pencil size={16} />
         </IconButton>
-        <IconButton label="Excluir projeto" onClick={() => setConfirming(true)}>
+        <IconButton label={t("Excluir projeto")} onClick={() => setConfirming(true)}>
           <Trash2 size={16} />
         </IconButton>
       </header>
@@ -93,7 +93,7 @@ function Detail({ project, onEdit }: { project: Project; onEdit: () => void }) {
                 {own.length === 0 && <p className="muted small clip">{channel.description}</p>}
               </div>
               <IconButton
-                label={`Novo vídeo para ${channel.name}`}
+                label={t("Novo vídeo para {channel}", { channel: channel.name })}
                 onClick={() => compose({ channelId: channel.id, projectId: project.id })}
               >
                 <Plus size={17} />
@@ -104,14 +104,14 @@ function Detail({ project, onEdit }: { project: Project; onEdit: () => void }) {
       </ul>
       {confirming && (
         <Confirm
-          title="Excluir este projeto?"
-          action="Excluir projeto"
+          title={t("Excluir este projeto?")}
+          action={t("Excluir projeto")}
           onConfirm={() => void deleteProject(project.id)}
           onClose={() => setConfirming(false)}
         >
           {videos.length > 0
-            ? `Os vídeos de “${project.title}” continuam nos canais, só deixam de fazer parte do projeto.`
-            : `“${project.title}” será apagado. Não dá para desfazer.`}
+            ? t("Os vídeos de “{project}” continuam nos canais, só deixam de fazer parte do projeto.", { project: project.title })
+            : t("“{project}” será apagado. Não dá para desfazer.", { project: project.title })}
         </Confirm>
       )}
     </section>
@@ -138,10 +138,10 @@ function ProjectForm({ project, onSaved }: { project: Project | null; onSaved: (
 
   return (
     <form className="form" onSubmit={submit}>
-      <Field label="Nome">
+      <Field label={t("Nome")}>
         <input value={title} maxLength={100} onChange={(e) => setTitle(e.target.value)} autoFocus required />
       </Field>
-      <Field label="Descrição">
+      <Field label={t("Descrição")}>
         <textarea
           className="grow"
           rows={3}
@@ -151,9 +151,9 @@ function ProjectForm({ project, onSaved }: { project: Project | null; onSaved: (
         />
       </Field>
       <div className="form-actions">
-        <Button onClick={close}>Cancelar</Button>
+        <Button onClick={close}>{t("Cancelar")}</Button>
         <Button kind="primary" type="submit" disabled={!title.trim() || busy}>
-          {project ? "Salvar" : "Criar projeto"}
+          {project ? t("Salvar") : t("Criar projeto")}
         </Button>
       </div>
     </form>

@@ -375,7 +375,7 @@
 .schedule { display: grid; gap: 10px; }
 .slots { display: flex; flex-wrap: wrap; gap: 6px; }
 .slot[aria-pressed="true"] { border-color: transparent; background: var(--fill); color: var(--on-fill); }
-.schedule-fields { display: grid; grid-template-columns: 170px 110px 30px; gap: 8px; }
+.schedule-fields { display: grid; grid-template-columns: 170px 128px 30px; gap: 8px; }
 .schedule .icon-btn { margin-top: 25px; }
 .files { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .file { min-width: 0; }

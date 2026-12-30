@@ -2,6 +2,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { dayOf } from "./dates";
 import { openSaves, saveAll, settled, toast, useStore } from "./store";
+import { t } from "./i18n";
 
 const systemTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -72,8 +73,8 @@ export function useSafeClose() {
       warnedAt = Date.now();
       toast(
         saved
-          ? "Há um envio em andamento. Feche de novo para sair: ele fica pausado e continua quando você voltar."
-          : "Não deu para salvar tudo. Feche de novo para sair mesmo assim.",
+          ? t("Há um envio em andamento. Feche de novo para sair: ele fica pausado e continua quando você voltar.")
+          : t("Não deu para salvar tudo. Feche de novo para sair mesmo assim."),
         "error",
       );
     });

@@ -6,6 +6,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
 const THEMES: [&str; 3] = ["system", "light", "dark"];
+const LANGUAGES: [&str; 3] = ["system", "pt", "en"];
 const WEEK_STARTS: [&str; 2] = ["sunday", "monday"];
 const SWITCH: [&str; 2] = ["off", "on"];
 
@@ -14,6 +15,8 @@ const SWITCH: [&str; 2] = ["off", "on"];
 pub struct Settings {
     pub theme: String,
     pub week_start: String,
+    /// `system`: a pessoa ainda não escolheu, e vale o idioma do computador.
+    pub language: String,
     /// Mostra roteiro, etapas de produção e projetos.
     pub planning: bool,
 }
@@ -23,6 +26,7 @@ pub struct Settings {
 pub struct SettingsPatch {
     pub theme: Option<String>,
     pub week_start: Option<String>,
+    pub language: Option<String>,
     pub planning: Option<bool>,
 }
 
@@ -32,6 +36,10 @@ fn theme(value: &str) -> Result<String> {
 
 fn week_start(value: &str) -> Result<String> {
     validate::one_of(value, &WEEK_STARTS, "início da semana")
+}
+
+fn language(value: &str) -> Result<String> {
+    validate::one_of(value, &LANGUAGES, "idioma")
 }
 
 fn switch(value: &str) -> Result<String> {
@@ -58,6 +66,7 @@ pub fn get(db: &Connection) -> Result<Settings> {
     Ok(Settings {
         theme: read(db, "theme", theme, "system")?,
         week_start: read(db, "week_start", week_start, "sunday")?,
+        language: read(db, "language", language, "system")?,
         planning: read(db, "planning", switch, "off")? == "on",
     })
 }
@@ -68,6 +77,10 @@ pub fn update(db: &mut Connection, patch: SettingsPatch) -> Result<Settings> {
         (
             "week_start",
             patch.week_start.as_deref().map(week_start).transpose()?,
+        ),
+        (
+            "language",
+            patch.language.as_deref().map(language).transpose()?,
         ),
         (
             "planning",
@@ -100,9 +113,11 @@ mod tests {
         let defaults = get(&db).unwrap();
         assert!(!defaults.planning);
         assert_eq!(defaults.theme, "system");
+        assert_eq!(defaults.language, "system");
 
         let patch = SettingsPatch {
             theme: Some("dark".into()),
+            language: Some("en".into()),
             planning: Some(true),
             ..Default::default()
         };
@@ -110,6 +125,7 @@ mod tests {
         assert_eq!(changed.theme, "dark");
         assert!(changed.planning);
         assert_eq!(changed.week_start, "sunday");
+        assert_eq!(changed.language, "en");
 
         let bad = SettingsPatch {
             theme: Some("light".into()),
@@ -122,6 +138,7 @@ mod tests {
         db.execute("UPDATE settings SET value = 'neon'", [])
             .unwrap();
         assert_eq!(get(&db).unwrap().theme, "system");
+        assert_eq!(get(&db).unwrap().language, "system");
         assert!(!get(&db).unwrap().planning);
     }
 }

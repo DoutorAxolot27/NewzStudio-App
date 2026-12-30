@@ -4,10 +4,12 @@ import { savePreset } from "../lib/actions";
 import { BLANK_PRESET, COMMON_TIMES, VISIBILITIES, dressTitle, isOpen, isThere, uploadOf } from "../lib/publish";
 import { isDelivered } from "../lib/stages";
 import { editPreset, useStore, type Presetting } from "../lib/store";
-import { DESCRIPTION_MAX, parseTags, plural, tagsError, tagsLength } from "../lib/text";
+import { DESCRIPTION_MAX, parseTags, tagsError, tagsLength } from "../lib/text";
 import type { Preset, PresetInput } from "../lib/types";
 import { CategoryField, LanguageField, PlaylistField } from "./fields";
 import { Button, Field, IconButton, Modal, ModalHeader, Segmented, useClose } from "./ui";
+import { labeled, t } from "../lib/i18n";
+import { rich } from "./rich";
 
 const PIECES_MAX = 60;
 const TIMES_MAX = 6;
@@ -17,8 +19,8 @@ export function PresetDialog({ channelId, format }: Presetting) {
   const channel = useStore((s) => s.channels.find((c) => c.id === channelId));
   if (!channel) return null;
   return (
-    <Modal label="Padrão do canal" onClose={() => editPreset(null)}>
-      <ModalHeader title={`Padrão de ${channel.name}`} />
+    <Modal label={t("Padrão do canal")} onClose={() => editPreset(null)}>
+      <ModalHeader title={t("Padrão de {channel}", { channel: channel.name })} />
       <PresetForm channelId={channelId} first={format} />
     </Modal>
   );
@@ -54,7 +56,7 @@ function PresetForm({ channelId, first }: { channelId: number; first: Preset["fo
   const problem = (one: Draft) => {
     const tags = tagsError(parseTags(one.tagText));
     const long = one.titleStart.trim().length + one.titleEnd.trim().length > PIECES_MAX;
-    return { tags, title: long ? `O começo e o fim somam até ${PIECES_MAX} caracteres, para sobrar lugar para o resto.` : null };
+    return { tags, title: long ? t("O começo e o fim somam até {max} caracteres, para sobrar lugar para o resto.", { max: PIECES_MAX }) : null };
   };
   const wrong = problem(draft);
   const blocked = (["video", "short"] as const).some((f) => Object.values(problem(drafts[f])).some(Boolean));
@@ -78,32 +80,32 @@ function PresetForm({ channelId, first }: { channelId: number; first: Preset["fo
 
   return (
     <form className="form preset" onSubmit={submit}>
-      <p className="muted">Os vídeos novos deste canal já vêm assim. Em cada um, você ainda pode mudar o que quiser.</p>
+      <p className="muted">{t("Os vídeos novos deste canal já vêm assim. Em cada um, você ainda pode mudar o que quiser.")}</p>
       <Segmented<Preset["format"]>
-        label="Tipo de vídeo"
+        label={t("Tipo de vídeo")}
         value={format}
         onChange={setFormat}
         options={[
-          { id: "video", label: "Vídeo longo" },
-          { id: "short", label: "Short" },
+          { id: "video", label: t("Vídeo longo") },
+          { id: "short", label: t("Short") },
         ]}
       />
       <div className="field-pair">
-        <Field label="Começo do título">
-          <input value={draft.titleStart} maxLength={PIECES_MAX} placeholder="Ex.: Aula |" onChange={(e) => edit({ titleStart: e.target.value })} />
+        <Field label={t("Começo do título")}>
+          <input value={draft.titleStart} maxLength={PIECES_MAX} placeholder={t("Ex.: Aula |")} onChange={(e) => edit({ titleStart: e.target.value })} />
         </Field>
-        <Field label="Fim do título">
-          <input value={draft.titleEnd} maxLength={PIECES_MAX} placeholder="Ex.: #estudo" onChange={(e) => edit({ titleEnd: e.target.value })} />
+        <Field label={t("Fim do título")}>
+          <input value={draft.titleEnd} maxLength={PIECES_MAX} placeholder={t("Ex.: #estudo")} onChange={(e) => edit({ titleEnd: e.target.value })} />
         </Field>
         {wrong.title ? (
           <p className="field-error" role="alert">{wrong.title}</p>
         ) : (
           (draft.titleStart.trim() || draft.titleEnd.trim()) && (
-            <p className="field-hint">Fica assim: <strong>{dressTitle("Nome do vídeo", draft)}</strong></p>
+            <p className="field-hint">{rich("Fica assim: *{title}*", { title: dressTitle(t("Nome do vídeo"), draft) })}</p>
           )
         )}
       </div>
-      <Field label="Descrição" hint="Links, redes sociais, créditos: o que você repete em todo vídeo.">
+      <Field label={t("Descrição")} hint={t("Links, redes sociais, créditos: o que você repete em todo vídeo.")}>
         <textarea
           className="grow"
           rows={4}
@@ -112,19 +114,19 @@ function PresetForm({ channelId, first }: { channelId: number; first: Preset["fo
           onChange={(e) => edit({ description: e.target.value })}
         />
       </Field>
-      <div className="field" role="group" aria-label="Horários para publicar">
-        <span className="field-label">Horários para publicar</span>
+      <div className="field" role="group" aria-label={t("Horários para publicar")}>
+        <span className="field-label">{t("Horários para publicar")}</span>
         <div className="times">
           {draft.times.map((time, index) => (
             <span key={index} className="time">
               <input
                 type="time"
-                aria-label={`Horário ${index + 1}`}
+                aria-label={t("Horário {number}", { number: index + 1 })}
                 value={time}
                 onChange={(e) => edit({ times: draft.times.map((t, i) => (i === index ? e.target.value : t)) })}
               />
               <IconButton
-                label={`Tirar o horário ${time}`}
+                label={t("Tirar o horário {time}", { time })}
                 onClick={() => edit({ times: draft.times.filter((_, i) => i !== index) })}
               >
                 <X size={15} />
@@ -138,34 +140,34 @@ function PresetForm({ channelId, first }: { channelId: number; first: Preset["fo
                 edit({ times: [...draft.times, next] });
               }}
             >
-              <Plus size={15} /> Horário
+              <Plus size={15} /> {t("Horário")}
             </Button>
           )}
         </div>
-        <span className="field-hint">Viram botões na hora de agendar: um clique marca o próximo livre.</span>
+        <span className="field-hint">{t("Viram botões na hora de agendar: um clique marca o próximo livre.")}</span>
       </div>
       <div className="field">
-        <span className="field-label">Quem pode ver</span>
-        <Segmented label="Quem pode ver" value={draft.visibility} onChange={(visibility) => edit({ visibility })} options={VISIBILITIES} />
+        <span className="field-label">{t("Quem pode ver")}</span>
+        <Segmented label={t("Quem pode ver")} value={draft.visibility} onChange={(visibility) => edit({ visibility })} options={labeled(VISIBILITIES)} />
       </div>
       <div className="field">
-        <span className="field-label">Os vídeos são feitos para crianças?</span>
+        <span className="field-label">{t("Os vídeos são feitos para crianças?")}</span>
         <Segmented<"" | "nao" | "sim">
-          label="Os vídeos são feitos para crianças?"
+          label={t("Os vídeos são feitos para crianças?")}
           value={draft.madeForKids === null ? "" : draft.madeForKids ? "sim" : "nao"}
           onChange={(value) => edit({ madeForKids: value === "" ? null : value === "sim" })}
           options={[
-            { id: "", label: "Perguntar sempre" },
-            { id: "nao", label: "Não" },
-            { id: "sim", label: "Sim" },
+            { id: "", label: t("Perguntar sempre") },
+            { id: "nao", label: t("Não") },
+            { id: "sim", label: t("Sim") },
           ]}
         />
       </div>
       <PlaylistField channelId={channelId} value={draft.playlists} onChange={(playlists) => edit({ playlists })} />
       <details className="more-options">
-        <summary>Mais opções</summary>
+        <summary>{t("Mais opções")}</summary>
         <div className="publish-fields">
-          <Field label="Tags" error={wrong.tags} hint={`Separe por vírgula. ${tagsLength(parseTags(draft.tagText))} de 500`}>
+          <Field label={t("Tags")} error={wrong.tags} hint={t("Separe por vírgula. {count} de 500", { count: tagsLength(parseTags(draft.tagText)) })}>
             <textarea className="grow" rows={2} value={draft.tagText} onChange={(e) => edit({ tagText: e.target.value })} />
           </Field>
           <div className="form-row">
@@ -179,14 +181,16 @@ function PresetForm({ channelId, first }: { channelId: number; first: Preset["fo
           <label className="check">
             <input type="checkbox" checked={apply} onChange={(e) => setApply(e.target.checked)} />
             <span>
-              Usar também em {plural(waiting, "vídeo que ainda não foi enviado", "vídeos que ainda não foram enviados")}
-              <small>Os textos que você já escreveu continuam lá.</small>
+              {waiting === 1
+                ? t("Usar também no vídeo que ainda não foi enviado")
+                : t("Usar também nos {count} vídeos que ainda não foram enviados", { count: waiting })}
+              <small>{t("Os textos que você já escreveu continuam lá.")}</small>
             </span>
           </label>
         )}
         <div className="form-actions">
-          <Button onClick={close}>Cancelar</Button>
-          <Button kind="primary" type="submit" disabled={busy || blocked}>Salvar padrão</Button>
+          <Button onClick={close}>{t("Cancelar")}</Button>
+          <Button kind="primary" type="submit" disabled={busy || blocked}>{t("Salvar padrão")}</Button>
         </div>
       </footer>
     </form>

@@ -15,6 +15,7 @@ import {
 import { useStore } from "../lib/store";
 import { inkOn } from "../lib/text";
 import type { Channel } from "../lib/types";
+import { t } from "../lib/i18n";
 
 export function Button({
   kind = "plain",
@@ -115,7 +116,7 @@ export function ChannelPicker({ channels, value, onChange, compact = false }: {
   const name = useId();
   return (
     <fieldset className={`channel-picker ${compact ? "compact" : ""}`}>
-      <legend className="sr-only">Canal</legend>
+      <legend className="sr-only">{t("Canal")}</legend>
       {channels.map((channel) => (
         <label key={channel.id} style={channelStyle(channel)} title={channel.name}>
           <input
@@ -228,7 +229,7 @@ export function ModalHeader({ title, children }: { title: string; children?: Rea
     <header className="modal-header">
       <h2>{title}</h2>
       {children}
-      <IconButton label="Fechar" onClick={close}>
+      <IconButton label={t("Fechar")} onClick={close}>
         <X size={18} />
       </IconButton>
     </header>
@@ -253,7 +254,7 @@ export function Confirm({ title, children, action, keep, onConfirm, onClose }: {
   );
 }
 
-function ConfirmBody({ title, children, action, keep = "Cancelar", onConfirm }: {
+function ConfirmBody({ title, children, action, keep = t("Cancelar"), onConfirm }: {
   title: string;
   children: ReactNode;
   action: string;

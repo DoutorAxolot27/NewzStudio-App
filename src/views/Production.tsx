@@ -11,6 +11,7 @@ import { useChannelMap, useTimeZone, useToday } from "../lib/hooks";
 import { STAGES, isDelivered, neighborStage } from "../lib/stages";
 import { openVideo, useStore } from "../lib/store";
 import type { Channel, Project, Stage, Video } from "../lib/types";
+import { t } from "../lib/i18n";
 
 interface Target {
   stage: Stage;
@@ -76,9 +77,9 @@ export function Production() {
 
   return (
     <div className="fill">
-      <PageHeader title="Produção">
+      <PageHeader title={t("Produção")}>
         <fieldset className="filters">
-          <legend className="sr-only">Mostrar canais</legend>
+          <legend className="sr-only">{t("Mostrar canais")}</legend>
           {channels.map((channel) => (
             <label key={channel.id} title={channel.name}>
               <input
@@ -96,7 +97,7 @@ export function Production() {
       <DndContext
         sensors={sensors}
         autoScroll={false}
-        accessibility={dragAccessibility}
+        accessibility={dragAccessibility()}
         onDragStart={({ active }) => setDragging(active.data.current?.id ?? null)}
         onDragCancel={finish}
         onDragEnd={({ active }) => {
@@ -114,7 +115,7 @@ export function Production() {
             <Column
               key={stage.id}
               stage={stage.id}
-              label={stage.label}
+              label={t(stage.label)}
               videos={columns.get(stage.id) ?? []}
               channels={byChannel}
               projects={byProject}
@@ -190,7 +191,7 @@ const Card = memo(function Card({ video, channel, project, ghost, landed }: {
   const { attributes, listeners, setNodeRef } = useDraggable({
     id: `video-${video.id}`,
     data: { id: video.id },
-    attributes: { roleDescription: "cartão" },
+    attributes: { roleDescription: t("cartão") },
   });
   return (
     <div
@@ -236,7 +237,7 @@ function CardFace({ video, channel, project, lifted = false }: {
       <div className="card-top">
         <Badge channel={channel} size="sm" />
         {project && <span className="muted clip">{project.title}</span>}
-        {video.format !== "video" && <span className="tag">{video.format === "short" ? "Short" : "Live"}</span>}
+        {video.format !== "video" && <span className="tag">{video.format === "short" ? t("Short") : t("Live")}</span>}
       </div>
       <p className="card-title">{video.title}</p>
       {(day || total > 0) && (

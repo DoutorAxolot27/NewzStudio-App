@@ -7,6 +7,7 @@ use crate::copies::{self, Copy};
 use crate::db::{self, Store};
 use crate::error::{AppError, Result};
 use crate::files::{self, FileRef, Kind};
+use crate::language::say;
 use crate::playlists::{self, Playlist};
 use crate::presets::{self, Preset, PresetInput};
 use crate::projects::{self, Project, ProjectInput};
@@ -224,6 +225,12 @@ pub fn settings_update(db: Db, window: WebviewWindow, patch: SettingsPatch) -> R
     Ok(settings)
 }
 
+/// A tela avisa sempre que o idioma dela muda. Sem `async`, para valerem na ordem em que chegam.
+#[command]
+pub fn language_use(language: &str, videos: &str) -> Result<()> {
+    crate::language::set(language, videos)
+}
+
 /// O que passou a valer depois de restaurar ou importar.
 #[derive(Serialize)]
 pub struct Replaced {
@@ -274,7 +281,7 @@ fn json_dialog(window: &WebviewWindow, title: &str) -> rfd::FileDialog {
     rfd::FileDialog::new()
         .set_parent(window)
         .set_title(title)
-        .add_filter("Dados do NewzStudio", &["json"])
+        .add_filter(say("Dados do NewzStudio", "NewzStudio data"), &["json"])
 }
 
 /// O caminho é escolhido na janela do sistema, nunca enviado pela interface.
@@ -283,7 +290,7 @@ fn json_dialog(window: &WebviewWindow, title: &str) -> rfd::FileDialog {
 pub fn data_export(db: Db, window: WebviewWindow) -> Result<Option<String>> {
     let today: String =
         db.with(|c| Ok(c.query_row("SELECT date('now', 'localtime')", [], |r| r.get(0))?))?;
-    let Some(path) = json_dialog(&window, "Exportar dados")
+    let Some(path) = json_dialog(&window, say("Exportar dados", "Export data"))
         .set_file_name(format!("newzstudio-{today}.json"))
         .save_file()
     else {
@@ -298,7 +305,7 @@ const IMPORT_MAX: u64 = 200 * 1024 * 1024;
 
 #[command(async)]
 pub fn data_import(studio: Post, window: WebviewWindow) -> Result<Option<Replaced>> {
-    let Some(path) = json_dialog(&window, "Importar dados").pick_file() else {
+    let Some(path) = json_dialog(&window, say("Importar dados", "Import data")).pick_file() else {
         return Ok(None);
     };
     if std::fs::metadata(&path)?.len() > IMPORT_MAX {
@@ -332,8 +339,14 @@ fn choose(
         std::mem::take(&mut *dropped.0.lock().unwrap_or_else(PoisonError::into_inner))
     } else {
         let (title, filter) = match kind {
-            Kind::Video => ("Escolher vídeo", "Vídeos"),
-            Kind::Thumb => ("Escolher thumbnail", "Imagens"),
+            Kind::Video => (
+                say("Escolher vídeo", "Choose video"),
+                say("Vídeos", "Videos"),
+            ),
+            Kind::Thumb => (
+                say("Escolher thumbnail", "Choose thumbnail"),
+                say("Imagens", "Images"),
+            ),
         };
         let dialog = rfd::FileDialog::new()
             .set_parent(window)
@@ -422,8 +435,11 @@ async fn apart<T: Send + 'static>(
 /// O arquivo da credencial é lido uma vez e guardado no cofre do sistema.
 #[command(async)]
 pub fn google_credential(studio: Post, window: WebviewWindow) -> Result<Option<GoogleState>> {
-    let Some(path) = json_dialog(&window, "Escolher a credencial do Google Cloud").pick_file()
-    else {
+    let title = say(
+        "Escolher a credencial do Google Cloud",
+        "Choose the Google Cloud credential",
+    );
+    let Some(path) = json_dialog(&window, title).pick_file() else {
         return Ok(None);
     };
     if std::fs::metadata(&path)?.len() > 64 * 1024 {

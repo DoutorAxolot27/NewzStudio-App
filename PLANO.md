@@ -1,6 +1,6 @@
 # Plano do NewzStudio
 
-Situação em 29/12/2026: as fases 0.1, 0.1.1, 0.2, 0.2.1, 0.2.2, 0.2.3 e 0.2.4 estão prontas. Este arquivo detalha o que vem depois. As regras do produto estão em [NewzStudio-v0.2.md](NewzStudio-v0.2.md); se os dois discordarem, vale a especificação.
+Situação em 29/12/2026: as fases 0.1, 0.1.1, 0.2, 0.2.1, 0.2.2, 0.2.3, 0.2.4 e 0.2.5 estão prontas. Este arquivo detalha o que vem depois. As regras do produto estão em [NewzStudio-v0.2.md](NewzStudio-v0.2.md); se os dois discordarem, vale a especificação.
 
 | Fase | O que você ganha |
 |---|---|
@@ -53,6 +53,13 @@ Cada fase só começa quando a anterior passa em todos os testes.
 - [x] Conectar pede as três permissões de uma vez e mostra os passos na página do Google, com o aviso de aplicativo não verificado.
 - [x] Canais mostra quando falta uma permissão.
 - [x] `npm run abrir` abre a versão recém-compilada sem instalador.
+
+## 0.2.5: português e inglês
+
+- [x] Telas, datas, avisos de erro e janelas de escolher arquivo nos dois idiomas, com a troca em Configurações.
+- [x] Quem instala começa no idioma do computador. Quem já usava continua em português.
+- [x] Vídeos novos nascem com o idioma do computador, se o canal não tiver um padrão.
+- [x] O instalador também fala inglês.
 
 ## Várias plataformas
 

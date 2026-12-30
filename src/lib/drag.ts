@@ -1,5 +1,6 @@
 import type { DndContextProps } from "@dnd-kit/core";
 import { useEffect, useRef, type RefObject } from "react";
+import { t } from "./i18n";
 
 type Point = { x: number; y: number };
 
@@ -60,15 +61,15 @@ export function useEdgeScroll(
   }, [active, pointer, board]);
 }
 
-/** Textos em português para leitores de tela; o padrão do dnd-kit é em inglês. */
-export const dragAccessibility: DndContextProps["accessibility"] = {
+/** O que os leitores de tela dizem ao arrastar, no idioma da tela. */
+export const dragAccessibility = (): DndContextProps["accessibility"] => ({
   screenReaderInstructions: {
-    draggable: "Enter abre o vídeo. Na Produção, Alt com as setas para os lados muda a etapa.",
+    draggable: t("Enter abre o vídeo. Na Produção, Alt com as setas para os lados muda a etapa."),
   },
   announcements: {
-    onDragStart: () => "Vídeo selecionado.",
+    onDragStart: () => t("Vídeo selecionado."),
     onDragOver: () => undefined,
-    onDragEnd: () => "Vídeo solto.",
-    onDragCancel: () => "Movimento cancelado.",
+    onDragEnd: () => t("Vídeo solto."),
+    onDragCancel: () => t("Movimento cancelado."),
   },
-};
+});

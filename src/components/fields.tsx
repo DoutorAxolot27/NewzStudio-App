@@ -2,15 +2,16 @@
 import { RefreshCw } from "lucide-react";
 import { useId, useState } from "react";
 import { syncPlaylists } from "../lib/actions";
-import { CATEGORIES, LANGUAGES } from "../lib/publish";
+import { CATEGORIES, LANGUAGES, languages } from "../lib/publish";
 import { connect, useStore } from "../lib/store";
 import { Button, Field } from "./ui";
+import { labeled, locale, t } from "../lib/i18n";
 
 export function CategoryField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (
-    <Field label="Categoria">
+    <Field label={t("Categoria")}>
       <select value={value} onChange={(e) => onChange(e.target.value)}>
-        {CATEGORIES.map((c) => (
+        {labeled(CATEGORIES).sort((a, b) => a.label.localeCompare(b.label, locale())).map((c) => (
           <option key={c.id} value={c.id}>{c.label}</option>
         ))}
       </select>
@@ -20,10 +21,10 @@ export function CategoryField({ value, onChange }: { value: string; onChange: (v
 
 export function LanguageField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (
-    <Field label="Idioma do vídeo">
+    <Field label={t("Idioma do vídeo")}>
       <select value={value} onChange={(e) => onChange(e.target.value)}>
-        {!LANGUAGES.some((l) => l.id === value) && <option value={value}>{value}</option>}
-        {LANGUAGES.map((l) => (
+        {!LANGUAGES.includes(value) && <option value={value}>{value}</option>}
+        {languages().map((l) => (
           <option key={l.id} value={l.id}>{l.label}</option>
         ))}
       </select>
@@ -44,7 +45,7 @@ export function PlaylistField({ channelId, value, onChange }: {
   const allowed = link?.playlists === true;
   const own = all.filter((p) => p.channelId === channelId);
   // Marcada antes, mas apagada no YouTube: continua aqui para dar para desmarcar.
-  const lost = value.filter((id) => !own.some((p) => p.id === id)).map((id) => ({ id, title: "Playlist que saiu do canal" }));
+  const lost = value.filter((id) => !own.some((p) => p.id === id)).map((id) => ({ id, title: t("Playlist que saiu do canal") }));
   const shown = [...own, ...lost];
 
   const refresh = async () => {
@@ -56,10 +57,10 @@ export function PlaylistField({ channelId, value, onChange }: {
   return (
     <div className="field" role="group" aria-labelledby={label}>
       <div className="field-top">
-        <span className="field-label" id={label}>Playlists</span>
+        <span className="field-label" id={label}>{t("Playlists")}</span>
         {allowed && (
           <button type="button" className="link small" disabled={busy} onClick={() => void refresh()}>
-            <RefreshCw size={12} className={busy ? "spin" : ""} /> Atualizar
+            <RefreshCw size={12} className={busy ? "spin" : ""} /> {t("Atualizar")}
           </button>
         )}
       </div>
@@ -78,16 +79,16 @@ export function PlaylistField({ channelId, value, onChange }: {
         </div>
       )}
       {allowed && own.length === 0 && (
-        <span className="field-hint">Este canal ainda não tem playlists. Crie no YouTube e clique em Atualizar.</span>
+        <span className="field-hint">{t("Este canal ainda não tem playlists. Crie no YouTube e clique em Atualizar.")}</span>
       )}
       {!allowed && (
         <div className="ask">
           <span className="field-hint">
             {link
-              ? "Falta uma permissão do Google para usar as playlists do canal."
-              : "Conecte o canal ao YouTube para ver as playlists dele."}
+              ? t("Falta uma permissão do Google para usar as playlists do canal.")
+              : t("Conecte o canal ao YouTube para ver as playlists dele.")}
           </span>
-          <Button onClick={() => connect(channelId)}>{link ? "Permitir playlists" : "Conectar canal"}</Button>
+          <Button onClick={() => connect(channelId)}>{link ? t("Permitir playlists") : t("Conectar canal")}</Button>
         </div>
       )}
     </div>

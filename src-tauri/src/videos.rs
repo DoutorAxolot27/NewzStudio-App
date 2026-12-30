@@ -215,7 +215,10 @@ pub fn create(db: &mut Connection, input: VideoInput) -> Result<Video> {
         params![input.project_id, input.channel_id, title, stage, format, scheduled],
     )?;
     let id = tx.last_insert_rowid();
-    tx.execute("INSERT INTO drafts (video_id) VALUES (?1)", [id])?;
+    tx.execute(
+        "INSERT INTO drafts (video_id, language) VALUES (?1, ?2)",
+        params![id, crate::language::of_videos()],
+    )?;
     // Uma ideia ainda não é um vídeo para publicar: recebe o padrão quando avança.
     if stage != "ideia" {
         fill_in(&tx, id)?;

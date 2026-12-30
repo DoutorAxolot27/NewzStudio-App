@@ -6,6 +6,7 @@ import { isOpen, tell } from "../lib/publish";
 import { openVideo, useStore } from "../lib/store";
 import type { Channel, Upload } from "../lib/types";
 import { Badge, Button, Confirm, IconButton, channelStyle } from "./ui";
+import { sentence, t } from "../lib/i18n";
 
 /** Um envio, com o andamento e o que dá para fazer com ele. Com `title`, leva ao vídeo. */
 export function UploadCard({ upload, channel, title }: {
@@ -33,7 +34,7 @@ export function UploadCard({ upload, channel, title }: {
   const part = upload.total ? Math.min(1, (live?.sent ?? upload.sent) / upload.total) : 0;
   const percent = Math.floor(part * 100);
   const sent = upload.state === "enviado" && upload.remoteState !== "removido" && upload.remoteState !== "recusado";
-  const failed = [upload.thumb === "falhou" && "thumbnail", upload.playlists === "falhou" && "playlists"].filter(Boolean);
+  const failed = [upload.thumb === "falhou" && "thumbnail", upload.playlists === "falhou" && "playlists"].filter((part) => part !== false);
   const broken = upload.state === "enviado" && upload.remoteState === "recusado";
 
   return (
@@ -46,13 +47,13 @@ export function UploadCard({ upload, channel, title }: {
           </button>
         )}
         <p className={`upload-status ${told.tone}`} role={title === undefined ? "status" : undefined}>
-          {waiting && upload.state === "enviando" ? "Parando…" : told.text}
+          {waiting && upload.state === "enviando" ? t("Parando…") : told.text}
         </p>
         {isOpen(upload) && (
           <div
             className="bar"
             role="progressbar"
-            aria-label="Andamento do envio"
+            aria-label={t("Andamento do envio")}
             aria-valuenow={percent}
             aria-valuemin={0}
             aria-valuemax={100}
@@ -63,57 +64,57 @@ export function UploadCard({ upload, channel, title }: {
       {isOpen(upload) && <span className="upload-percent">{percent}%</span>}
       <div className="upload-actions">
         {(upload.state === "enviando" || upload.state === "fila") && (
-          <IconButton label="Pausar envio" disabled={waiting} onClick={() => ask(pauseUpload(upload.id))}>
+          <IconButton label={t("Pausar envio")} disabled={waiting} onClick={() => ask(pauseUpload(upload.id))}>
             <Pause size={16} />
           </IconButton>
         )}
         {(upload.state === "pausado" || upload.state === "falhou") && (
           <Button onClick={() => void resumeUpload(upload.id)}>
-            <Play size={14} /> {upload.state === "falhou" ? "Tentar de novo" : "Continuar"}
+            <Play size={14} /> {upload.state === "falhou" ? t("Tentar de novo") : t("Continuar")}
           </Button>
         )}
         {isOpen(upload) && (
-          <IconButton label="Cancelar envio" onClick={() => setCanceling(true)}>
+          <IconButton label={t("Cancelar envio")} onClick={() => setCanceling(true)}>
             <X size={17} />
           </IconButton>
         )}
         {upload.state === "cancelado" && (
-          <IconButton label="Tirar da lista" onClick={() => void forgetUpload(upload.id)}>
+          <IconButton label={t("Tirar da lista")} onClick={() => void forgetUpload(upload.id)}>
             <X size={17} />
           </IconButton>
         )}
         {sent && failed.length > 0 && (
           <Button onClick={() => void retryUpload(upload.id)}>
-            <RotateCcw size={14} /> Repetir {failed.join(" e ")}
+            <RotateCcw size={14} /> {t("Repetir {parts}", { parts: sentence(failed) })}
           </Button>
         )}
         {upload.state === "enviado" && upload.remoteState !== "removido" && (
           <>
             {!broken && (
               <Button onClick={() => void openUpload(upload.id, "watch")}>
-                <ExternalLink size={14} /> Ver
+                <ExternalLink size={14} /> {t("Ver")}
               </Button>
             )}
-            <Button onClick={() => void openUpload(upload.id, "studio")} title="Abrir no YouTube Studio">
-              Studio
+            <Button onClick={() => void openUpload(upload.id, "studio")} title={t("Abrir no YouTube Studio")}>
+              {t("Studio")}
             </Button>
           </>
         )}
         {upload.state === "enviado" && title !== undefined && (
-          <IconButton label={`Excluir ${title} daqui`} onClick={() => void deleteVideo(upload.videoId)}>
+          <IconButton label={t("Excluir {title} daqui", { title })} onClick={() => void deleteVideo(upload.videoId)}>
             <Trash2 size={16} />
           </IconButton>
         )}
       </div>
       {canceling && (
         <Confirm
-          title="Cancelar este envio?"
-          action="Cancelar envio"
-          keep="Continuar enviando"
+          title={t("Cancelar este envio?")}
+          action={t("Cancelar envio")}
+          keep={t("Continuar enviando")}
           onConfirm={() => ask(cancelUpload(upload.id))}
           onClose={() => setCanceling(false)}
         >
-          O que já foi enviado é descartado. O vídeo e o texto continuam aqui, e dá para enviar de novo do começo.
+          {t("O que já foi enviado é descartado. O vídeo e o texto continuam aqui, e dá para enviar de novo do começo.")}
         </Confirm>
       )}
     </div>

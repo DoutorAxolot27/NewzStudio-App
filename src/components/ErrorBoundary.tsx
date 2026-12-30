@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from "react";
+import { t } from "../lib/i18n";
 
 /** Última barreira: um erro de tela não deixa a janela em branco. */
 export class ErrorBoundary extends Component<{ children: ReactNode }, { message: string | null }> {
@@ -13,10 +14,10 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { message:
     return (
       <main className="splash">
         <div className="splash-card" role="alert">
-          <h1>Esta tela parou de responder</h1>
-          <p className="muted">Seus dados estão salvos. Detalhe técnico: {this.state.message}</p>
+          <h1>{t("Esta tela parou de responder")}</h1>
+          <p className="muted">{t("Seus dados estão salvos. Detalhe técnico: {detail}", { detail: this.state.message })}</p>
           <button className="btn primary" onClick={() => location.reload()}>
-            Recarregar
+            {t("Recarregar")}
           </button>
         </div>
       </main>

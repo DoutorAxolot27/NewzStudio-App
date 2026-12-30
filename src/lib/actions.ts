@@ -2,7 +2,6 @@
 import { api, messageOf } from "./api";
 import { isThere } from "./publish";
 import { enqueue, load, openVideo, saveAll, toast, useStore } from "./store";
-import { plural } from "./text";
 import type {
   ChannelInput,
   Copy,
@@ -22,6 +21,7 @@ import type {
   VideoInput,
   VideoPatch,
 } from "./types";
+import { plural, sentence, t } from "./i18n";
 
 const set = useStore.setState;
 
@@ -185,7 +185,8 @@ export async function deleteVideo(id: number) {
         uploads: s.uploads.filter((u) => u.videoId !== id),
         editing: s.editing === id ? null : s.editing,
       }));
-      toast(`“${title}” foi para a lixeira.${online ? " No YouTube, ele continua." : ""}`, "info", { label: "Desfazer", run: () => void restoreVideo(id) });
+      const told = online ? t("“{title}” foi para a lixeira. No YouTube, ele continua.", { title }) : t("“{title}” foi para a lixeira.", { title });
+      toast(told, "info", { label: t("Desfazer"), run: () => void restoreVideo(id) });
     },
   );
 }
@@ -350,7 +351,7 @@ export async function dailyCopy() {
   try {
     await enqueue(api.dailyCopy);
   } catch (error) {
-    toast(`A cópia de segurança de hoje não foi feita. ${messageOf(error)}`, "error");
+    toast(t("A cópia de segurança de hoje não foi feita. {reason}", { reason: messageOf(error) }), "error");
   }
 }
 
@@ -359,19 +360,20 @@ export const listCopies = async (): Promise<Copy[]> => (await attempt(api.copies
 export const deleteCopy = (name: string) => attemptVoid(() => api.deleteCopy(name), () => undefined);
 
 /** Depois de trocar todos os dados, nada do que estava aberto continua valendo. */
-async function replaceData(job: () => Promise<Replaced | null>, done: string) {
+async function replaceData(job: () => Promise<Replaced | null>, done: () => string) {
   const result = await attempt(job, () => undefined);
   if (!result) return;
   set({ editing: null, composing: null, searching: false, connecting: null, presetting: null, live: null });
   await load();
-  toast(`${done}: ${plural(result.videos, "vídeo", "vídeos")} e ${plural(result.projects, "projeto", "projetos")}.`);
+  // Os dados que entraram podem ter trazido outro idioma: o aviso sai no que vale agora.
+  toast(`${done()}: ${sentence([plural(result.videos, "vídeo", "vídeos"), plural(result.projects, "projeto", "projetos")])}.`);
 }
 
-export const restoreCopy = (name: string) => replaceData(() => api.restoreCopy(name), "Cópia restaurada");
-export const importData = () => replaceData(api.importData, "Dados importados");
+export const restoreCopy = (name: string) => replaceData(() => api.restoreCopy(name), () => t("Cópia restaurada"));
+export const importData = () => replaceData(api.importData, () => t("Dados importados"));
 export const exportData = () =>
   attempt(api.exportData, (name) => {
-    if (name) toast(`Exportado em “${name}”.`);
+    if (name) toast(t("Exportado em “{name}”.", { name }));
   });
 export const openFolder = () => attemptVoid(api.openFolder, () => undefined);
 
@@ -384,7 +386,7 @@ export const createFromFiles = (channelId: number, drop = false) =>
     (created) => {
       set((s) => ({ videos: [...s.videos, ...created] }));
       if (created.length === 1) openVideo(created[0]!.id);
-      else if (created.length) toast(`${created.length} vídeos na lista. Abra cada um para preencher.`);
+      else if (created.length) toast(t("{count} vídeos na lista. Abra cada um para preencher.", { count: created.length }));
     },
   );
 
@@ -415,8 +417,8 @@ export const disconnect = (id: number) =>
       }));
       toast(
         revoked
-          ? "Canal desconectado."
-          : "Desconectado daqui, mas o Google não respondeu. Tire o acesso também na página de permissões da sua conta.",
+          ? t("Canal desconectado.")
+          : t("Desconectado daqui, mas o Google não respondeu. Tire o acesso também na página de permissões da sua conta."),
         revoked ? "info" : "error",
       );
     },

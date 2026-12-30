@@ -474,7 +474,7 @@ impl Google {
             )),
             (_, "invalid_client" | "unauthorized_client" | "deleted_client") => Err(Failure::new(
                 Kind::Expired,
-                "O Google não aceita mais a credencial do aplicativo. Confira em Configurações.",
+                "O Google não aceita mais a credencial do aplicativo. Troque ao conectar o canal.",
             )),
             (500.. | 429, _) => Err(Failure::new(
                 Kind::Busy,

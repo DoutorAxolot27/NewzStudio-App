@@ -1,19 +1,21 @@
 /** O que falta para enviar, em que pé está cada envio e como dizer isso. */
 import { addDays, dayOf, daysBetween, formatDay, relativeDay, timeOf, toInstant } from "./dates";
+import { fromBackend } from "./backend";
 import { STAGES } from "./stages";
 import { TITLE_MAX } from "./text";
 import type { Connection, FileInfo, Format, Live, Preset, PresetInput, Stage, Upload, Video, Visibility } from "./types";
+import { locale, sentence, t, type Label } from "./i18n";
 
-export const VISIBILITIES: { id: Visibility; label: string; hint: string }[] = [
+export const VISIBILITIES: { id: Visibility; label: Label; hint: Label }[] = [
   { id: "private", label: "Privado", hint: "Só você vê. Dá para publicar depois pelo YouTube Studio." },
   { id: "unlisted", label: "Não listado", hint: "Só quem tem o link vê. Não aparece no canal nem na busca." },
   { id: "public", label: "Público", hint: "Todo mundo vê assim que o YouTube terminar de processar." },
   { id: "scheduled", label: "Agendado", hint: "Fica privado e o YouTube publica sozinho no dia e horário abaixo." },
 ];
-export const visibilityLabel = (id: Visibility) => VISIBILITIES.find((v) => v.id === id)?.label ?? id;
+export const visibilityLabel = (id: Visibility) => t(VISIBILITIES.find((v) => v.id === id)!.label);
 
 /** As mesmas de `CATEGORIES` em `validate.rs`. */
-export const CATEGORIES: { id: string; label: string }[] = [
+export const CATEGORIES: { id: string; label: Label }[] = [
   { id: "2", label: "Automóveis" },
   { id: "15", label: "Animais" },
   { id: "28", label: "Ciência e tecnologia" },
@@ -31,10 +33,17 @@ export const CATEGORIES: { id: string; label: string }[] = [
   { id: "19", label: "Viagens e eventos" },
 ];
 
-const names = new Intl.DisplayNames("pt-BR", { type: "language" });
-export const LANGUAGES = ["pt-BR", "pt-PT", "en", "es", "fr", "de", "it", "ja", "ko", "zh-CN", "ru", "hi", "ar"].map(
-  (id) => ({ id, label: names.of(id) ?? id }),
-);
+export const LANGUAGES = ["pt-BR", "pt-PT", "en", "es", "fr", "de", "it", "ja", "ko", "zh-CN", "ru", "hi", "ar"];
+/** Os idiomas dos vídeos, com o nome de cada um no idioma da tela. */
+export function languages(): { id: string; label: string }[] {
+  const names = new Intl.DisplayNames(locale(), { type: "language" });
+  return LANGUAGES.map((id) => ({ id, label: names.of(id) ?? id }));
+}
+/** Em que idioma os vídeos novos são: o do computador ou, se não estiver na lista, inglês. */
+export function videoLanguage(system = navigator.language): string {
+  const base = (id: string) => id.split("-")[0]!.toLowerCase();
+  return LANGUAGES.find((id) => id === system) ?? LANGUAGES.find((id) => base(id) === base(system)) ?? "en";
+}
 
 /** O mesmo prazo de `SCHEDULE_MARGIN` em `uploads.rs`. */
 const MARGIN_MS = 15 * 60_000;
@@ -42,24 +51,23 @@ const MARGIN_MS = 15 * 60_000;
 /** O que impede o envio, na ordem em que aparece na tela. O backend confere tudo de novo. */
 export function missing(video: Video, connection: Connection | undefined, now: Date): string[] {
   const list: string[] = [];
-  if (!video.file) list.push("escolher o arquivo do vídeo");
-  if (/[<>]/.test(video.title + video.description)) list.push("tirar os sinais < e > do título e da descrição");
-  if (video.madeForKids === null) list.push("responder se é para crianças");
+  if (!video.file) list.push(t("escolher o arquivo do vídeo"));
+  if (/[<>]/.test(video.title + video.description)) list.push(t("tirar os sinais < e > do título e da descrição"));
+  if (video.madeForKids === null) list.push(t("responder se é para crianças"));
   if (video.visibility === "scheduled") {
-    if (!video.scheduledAt) list.push("escolher o dia e o horário");
+    if (!video.scheduledAt) list.push(t("escolher o dia e o horário"));
     else if (Date.parse(video.scheduledAt) < now.getTime() + MARGIN_MS) {
-      list.push("marcar um horário com pelo menos 15 minutos de folga");
+      list.push(t("marcar um horário com pelo menos 15 minutos de folga"));
     }
   }
-  if (!connection) list.push("conectar o canal ao YouTube");
-  else if (connection.status !== "ok") list.push("conectar o canal de novo");
-  else if (video.playlists.length > 0 && !connection.playlists) list.push("permitir as playlists ou desmarcar todas");
+  if (!connection) list.push(t("conectar o canal ao YouTube"));
+  else if (connection.status !== "ok") list.push(t("conectar o canal de novo"));
+  else if (video.playlists.length > 0 && !connection.playlists) list.push(t("permitir as playlists ou desmarcar todas"));
   return list;
 }
 
-const list = new Intl.ListFormat("pt-BR", { type: "conjunction" });
 /** “Falta isto, aquilo e aquilo outro”, ou vazio se não falta nada. */
-export const tellMissing = (left: string[]) => (left.length ? `Falta ${list.format(left)}` : "");
+export const tellMissing = (left: string[]) => (left.length ? t("Falta {list}", { list: sentence(left) }) : "");
 
 const OPEN = new Set(["fila", "enviando", "pausado", "falhou"]);
 export const isOpen = (upload: Upload) => OPEN.has(upload.state);
@@ -85,21 +93,23 @@ export function toPublish(videos: Video[], uploads: Upload[]): Video[] {
 /** Nome da situação. Sem o planejamento, as etapas de produção viram uma só. */
 export function statusLabel(stage: Stage, planning: boolean): string {
   if (planning || stage === "ideia" || stage === "enviado" || stage === "publicado") {
-    return STAGES.find((s) => s.id === stage)?.label ?? stage;
+    return t(STAGES.find((s) => s.id === stage)!.label);
   }
-  return "A publicar";
+  return t("A publicar");
 }
 
 /** “hoje 18:00”, “amanhã 12:00”, “sáb, 26 18:00”: curto, para caber em um botão. */
 export function slotLabel(instant: string, today: string, timeZone: string): string {
   const day = dayOf(instant, timeZone);
   const near = daysBetween(today, day) < 2;
-  const name = near ? relativeDay(day, today) : formatDay(day, { weekday: "short", day: "numeric" }).replace(".", "");
+  // Em inglês, dia da semana e número sem o mês saem na ordem trocada.
+  const month = locale() === "pt-BR" ? undefined : "short";
+  const name = near ? relativeDay(day, today) : formatDay(day, { weekday: "short", day: "numeric", month }).replace(".", "");
   return `${name} ${timeOf(instant, timeZone)}`;
 }
 
 export const when = (instant: string, today: string, timeZone: string) =>
-  `${relativeDay(dayOf(instant, timeZone), today)} às ${timeOf(instant, timeZone)}`;
+  t("{day} às {time}", { day: relativeDay(dayOf(instant, timeZone), today), time: timeOf(instant, timeZone) });
 
 export interface Told {
   text: string;
@@ -108,36 +118,37 @@ export interface Told {
 
 /** Uma frase curta sobre o envio. */
 export function tell(upload: Upload, live: Live | null, today: string, timeZone: string): Told {
+  const error = fromBackend(upload.error);
   switch (upload.state) {
     case "fila":
-      return { text: "Esperando a vez", tone: "calm" };
+      return { text: t("Esperando a vez"), tone: "calm" };
     case "enviando":
-      if (live?.note) return { text: live.note, tone: "warn" };
-      if (!live) return { text: "Começando…", tone: "calm" };
+      if (live?.note) return { text: fromBackend(live.note), tone: "warn" };
+      if (!live) return { text: t("Começando…"), tone: "calm" };
       return { text: progressText(live), tone: "calm" };
     case "pausado":
-      return { text: upload.error || "Pausado", tone: "warn" };
+      return { text: error || t("Pausado"), tone: "warn" };
     case "falhou":
-      return { text: upload.error, tone: "warn" };
+      return { text: error, tone: "warn" };
     case "cancelado":
-      return { text: upload.error || "Cancelado", tone: "calm" };
+      return { text: error || t("Cancelado"), tone: "calm" };
     case "enviado":
       break;
   }
-  if (upload.error) return { text: upload.error, tone: "warn" };
-  if (upload.playlists === "falhou") return { text: upload.playlistsError, tone: "warn" };
-  if (upload.remoteState === "removido") return { text: "Não está mais no YouTube", tone: "warn" };
-  if (upload.remotePrivacy === "public") return { text: "Público no YouTube", tone: "good" };
+  if (error) return { text: error, tone: "warn" };
+  if (upload.playlists === "falhou") return { text: fromBackend(upload.playlistsError), tone: "warn" };
+  if (upload.remoteState === "removido") return { text: t("Não está mais no YouTube"), tone: "warn" };
+  if (upload.remotePrivacy === "public") return { text: t("Público no YouTube"), tone: "good" };
   if (upload.visibility === "scheduled" && upload.publishAt) {
-    return { text: `Publica ${when(upload.publishAt, today, timeZone)}`, tone: "good" };
+    return { text: t("Publica {when}", { when: when(upload.publishAt, today, timeZone) }), tone: "good" };
   }
-  if (upload.remoteState === "processando") return { text: "Chegou. O YouTube está processando", tone: "calm" };
-  return { text: upload.remotePrivacy === "unlisted" ? "No YouTube, não listado" : "No YouTube, privado", tone: "good" };
+  if (upload.remoteState === "processando") return { text: t("Chegou. O YouTube está processando"), tone: "calm" };
+  return { text: upload.remotePrivacy === "unlisted" ? t("No YouTube, não listado") : t("No YouTube, privado"), tone: "good" };
 }
 
 function progressText({ sent, total, rate }: Live): string {
-  if (sent >= total) return "Esperando o YouTube confirmar";
-  const size = `${formatSize(sent)} de ${formatSize(total)}`;
+  if (sent >= total) return t("Esperando o YouTube confirmar");
+  const size = t("{count} de {total}", { count: formatSize(sent), total: formatSize(total) });
   return rate ? `${size}, ${formatLeft((total - sent) / rate)}` : size;
 }
 
@@ -146,15 +157,15 @@ export function formatSize(bytes: number): string {
   const power = Math.min(UNITS.length - 1, Math.floor(Math.log(Math.max(bytes, 1)) / Math.log(1024)));
   const value = bytes / 1024 ** power;
   const digits = power > 1 && value < 100 ? 1 : 0;
-  return `${value.toLocaleString("pt-BR", { maximumFractionDigits: digits })} ${UNITS[power]}`;
+  return `${value.toLocaleString(locale(), { maximumFractionDigits: digits })} ${UNITS[power]}`;
 }
 
 export function formatLeft(seconds: number): string {
-  if (seconds < 60) return "menos de 1 min";
+  if (seconds < 60) return t("menos de 1 min");
   const minutes = Math.ceil(seconds / 60);
-  if (minutes < 60) return `faltam ${minutes} min`;
+  if (minutes < 60) return t("faltam {time}", { time: `${minutes} min` });
   const rest = minutes % 60;
-  return `faltam ${Math.floor(minutes / 60)} h${rest ? ` ${rest} min` : ""}`;
+  return t("faltam {time}", { time: `${Math.floor(minutes / 60)} h${rest ? ` ${rest} min` : ""}` });
 }
 
 export function formatDuration(seconds: number): string {
@@ -169,10 +180,10 @@ export function formatDuration(seconds: number): string {
 export function formatClash(format: Format, file: FileInfo | null): string | null {
   if (!file?.shape || format === "live" || file.shape.short === (format === "short")) return null;
   const { width, height } = file.shape;
-  if (file.shape.short) return "Este arquivo está em pé e tem até 3 minutos: o YouTube vai mostrar como Short.";
+  if (file.shape.short) return t("Este arquivo está em pé e tem até 3 minutos: o YouTube vai mostrar como Short.");
   return height < width
-    ? "Este arquivo está deitado: o YouTube vai mostrar como vídeo comum, não como Short."
-    : "Este arquivo tem mais de 3 minutos: o YouTube vai mostrar como vídeo comum, não como Short.";
+    ? t("Este arquivo está deitado: o YouTube vai mostrar como vídeo comum, não como Short.")
+    : t("Este arquivo tem mais de 3 minutos: o YouTube vai mostrar como vídeo comum, não como Short.");
 }
 
 /** Igual a `PresetInput::default` em `presets.rs`: como um vídeo nasce sem nenhum padrão. */
@@ -182,7 +193,7 @@ export const BLANK_PRESET: PresetInput = {
   description: "",
   tags: [],
   category: "22",
-  language: "pt-BR",
+  language: videoLanguage(),
   visibility: "private",
   madeForKids: null,
   playlists: [],
@@ -205,14 +216,14 @@ export const presetOf = (presets: Preset[], channelId: number, format: Format) =
 export function tellPreset(preset: PresetInput | undefined): string {
   if (!preset) return "";
   const parts = [
-    (preset.titleStart || preset.titleEnd) && "título",
-    preset.description && "descrição",
+    (preset.titleStart || preset.titleEnd) && t("título"),
+    preset.description && t("descrição"),
     preset.tags.length > 0 && "tags",
     preset.playlists.length > 0 && "playlists",
-    preset.madeForKids !== null && "a resposta sobre crianças",
+    preset.madeForKids !== null && t("a resposta sobre crianças"),
     preset.visibility !== "private" && visibilityLabel(preset.visibility).toLowerCase(),
   ].filter((part) => typeof part === "string" && part !== "");
-  return list.format(parts as string[]);
+  return sentence(parts as string[]);
 }
 
 /** Horários de quem ainda não escolheu os seus. */

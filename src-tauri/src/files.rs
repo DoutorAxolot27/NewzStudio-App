@@ -324,7 +324,7 @@ fn title_from(path: &str, room: usize) -> String {
         .take(room)
         .collect();
     match clean.trim() {
-        "" => "Vídeo sem título".into(),
+        "" => crate::language::say("Vídeo sem título", "Untitled video").into(),
         title => title.into(),
     }
 }

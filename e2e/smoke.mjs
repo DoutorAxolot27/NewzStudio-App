@@ -283,7 +283,7 @@ await step("cria e edita canal e grupo", async () => {
   await field("Sigla").fill("ct");
   await button("Criar canal").click();
   await page.locator(".channel-list button", { hasText: "Canal de teste" }).click();
-  await field("Tema").fill("Teste");
+  await field("Assunto").fill("Teste");
   await button("Salvar canal").click();
   await eventually(() => assert.deepEqual(one("SELECT code, role FROM channels WHERE name = 'Canal de teste'"), { code: "CT", role: "Teste" }));
 });
@@ -499,6 +499,23 @@ await step("resume um dia lotado no mês e mostra tudo na semana", async () => {
   await more.click();
   await page.locator(".month.semana").waitFor();
   assert.equal(await page.locator(".month.semana [data-chip]", { hasText: "Dia lotado" }).count(), 9);
+  assert.deepEqual(app.problems, []);
+});
+await app.close();
+
+const foreign = tempDir();
+app = await launch(foreign, undefined, "en-US");
+page = app.page;
+await step("começa em inglês em um computador em inglês e guarda a troca", async () => {
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("heading", { level: 1, name: "Settings" }).waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.lang), "en-US");
+  assert.equal(await radio("English").isChecked(), true);
+  await radio("Português").click();
+  await page.getByRole("heading", { level: 1, name: "Configurações" }).waitFor();
+  await app.close();
+  app = await launch(foreign, undefined, "en-US");
+  await app.page.getByRole("button", { name: "Configurações", exact: true }).waitFor();
   assert.deepEqual(app.problems, []);
 });
 await app.close();

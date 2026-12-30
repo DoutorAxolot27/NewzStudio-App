@@ -20,6 +20,7 @@ import { dragAccessibility } from "../lib/drag";
 import { useChannelMap, useTimeZone, useToday } from "../lib/hooks";
 import { compose, openVideo, useStore } from "../lib/store";
 import type { Channel, Video } from "../lib/types";
+import { t } from "../lib/i18n";
 
 const TRAY = "sem-data";
 type Mode = "mes" | "semana";
@@ -99,21 +100,21 @@ export function Calendar() {
     <div className="fill">
       <PageHeader title={title.charAt(0).toUpperCase() + title.slice(1)}>
         <div className="pager">
-          <IconButton label={mode === "mes" ? "Mês anterior" : "Semana anterior"} onClick={() => step(-1)}>
+          <IconButton label={mode === "mes" ? t("Mês anterior") : t("Semana anterior")} onClick={() => step(-1)}>
             <ChevronLeft size={18} />
           </IconButton>
-          <Button onClick={() => setCursor(today)}>Hoje</Button>
-          <IconButton label={mode === "mes" ? "Próximo mês" : "Próxima semana"} onClick={() => step(1)}>
+          <Button onClick={() => setCursor(today)}>{t("Hoje")}</Button>
+          <IconButton label={mode === "mes" ? t("Próximo mês") : t("Próxima semana")} onClick={() => step(1)}>
             <ChevronRight size={18} />
           </IconButton>
         </div>
         <Segmented<Mode>
-          label="Período"
+          label={t("Período")}
           value={mode}
           onChange={setMode}
           options={[
-            { id: "mes", label: "Mês" },
-            { id: "semana", label: "Semana" },
+            { id: "mes", label: t("Mês") },
+            { id: "semana", label: t("Semana") },
           ]}
         />
       </PageHeader>
@@ -121,7 +122,7 @@ export function Calendar() {
         sensors={sensors}
         collisionDetection={pointerWithin}
         autoScroll={false}
-        accessibility={dragAccessibility}
+        accessibility={dragAccessibility()}
         onDragStart={({ active }) => setDragging(active.data.current?.id ?? null)}
         onDragCancel={() => setDragging(null)}
         onDragEnd={({ active, over }) => {
@@ -199,11 +200,11 @@ function Day({ day, today, outside, videos, channels, timeZone, dragging, limit,
       <header>
         <span>{Number(day.slice(8))}</span>
         {rest > 0 && (
-          <button type="button" className="more" onClick={onMore} aria-label={`Ver mais ${rest} em ${label}`}>
+          <button type="button" className="more" onClick={onMore} aria-label={t("Ver mais {count} em {day}", { count: rest, day: label })}>
             +{rest}
           </button>
         )}
-        <IconButton label={`Novo vídeo em ${label}`} className="reveal" onClick={() => compose({ day })}>
+        <IconButton label={t("Novo vídeo em {day}", { day: label })} className="reveal" onClick={() => compose({ day })}>
           <Plus size={14} />
         </IconButton>
       </header>
@@ -227,10 +228,10 @@ function Tray({ videos, channels, dragging }: {
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: TRAY });
   return (
-    <aside ref={setNodeRef} className={`tray ${isOver ? "over" : ""}`} aria-label="Vídeos sem data">
-      <h2>Sem data</h2>
+    <aside ref={setNodeRef} className={`tray ${isOver ? "over" : ""}`} aria-label={t("Vídeos sem data")}>
+      <h2>{t("Sem data")}</h2>
       {videos.length === 0 ? (
-        <p className="muted small">Vídeos sem data ficam aqui. Arraste um até o dia, ou de volta para tirar a data.</p>
+        <p className="muted small">{t("Vídeos sem data ficam aqui. Arraste um até o dia, ou de volta para tirar a data.")}</p>
       ) : (
         <div className="tray-list">
           {videos.map((video) => (
@@ -256,7 +257,7 @@ function Chip({ video, channel, time, ghost }: {
   const { attributes, listeners, setNodeRef } = useDraggable({
     id: `video-${video.id}`,
     data: { id: video.id },
-    attributes: { roleDescription: "vídeo" },
+    attributes: { roleDescription: t("vídeo") },
   });
   return (
     <div

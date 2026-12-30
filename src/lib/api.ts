@@ -27,6 +27,8 @@ import type {
   VideoInput,
   VideoPatch,
 } from "./types";
+import { fromBackend } from "./backend";
+import { t } from "./i18n";
 
 export const api = {
   load: () => invoke<Snapshot>("load"),
@@ -71,6 +73,8 @@ export const api = {
   savePreset: (channelId: number, format: Preset["format"], input: PresetInput, waiting: boolean) =>
     invoke<{ preset: Preset; videos: Video[] }>("preset_save", { channelId, format, input, waiting }),
 
+  /** Diz ao backend o idioma do que aparece fora da tela, e o dos vídeos novos. */
+  speak: (language: "pt" | "en", videos: string) => invoke<void>("language_use", { language, videos }),
   updateSettings: (patch: Partial<Settings>) => invoke<Settings>("settings_update", { patch }),
 
   copies: () => invoke<Copy[]>("copy_list"),
@@ -118,7 +122,7 @@ export const api = {
 
 /** O backend devolve `{ code, message }`; falhas do próprio Tauri chegam como texto. */
 export function messageOf(error: unknown): string {
-  if (typeof error === "string") return error;
-  if (error && typeof error === "object" && "message" in error) return String(error.message);
-  return "Algo deu errado. Tente de novo.";
+  if (typeof error === "string") return fromBackend(error);
+  if (error && typeof error === "object" && "message" in error) return fromBackend(String(error.message));
+  return t("Algo deu errado. Tente de novo.");
 }

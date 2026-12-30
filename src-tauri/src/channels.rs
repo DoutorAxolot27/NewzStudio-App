@@ -41,7 +41,7 @@ impl ChannelInput {
             name: validate::name(&self.name, "nome", 60)?,
             code: validate::name(&self.code, "sigla", 3)?.to_uppercase(),
             color: validate::color(&self.color)?,
-            role: validate::text(self.role.trim(), "identidade", 40)?,
+            role: validate::text(self.role.trim(), "assunto", 40)?,
             description: validate::text(self.description.trim(), "descrição", 300)?,
             profile_id: self.profile_id,
         })

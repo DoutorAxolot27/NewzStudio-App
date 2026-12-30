@@ -149,6 +149,8 @@ export interface Template extends TemplateInput {
 export interface Settings {
   theme: Theme;
   weekStart: WeekStart;
+  /** `system`: a pessoa ainda não escolheu, e vale o do computador. */
+  language: "system" | "pt" | "en";
   /** Mostra roteiro, etapas de produção e projetos. */
   planning: boolean;
 }

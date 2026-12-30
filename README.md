@@ -2,7 +2,7 @@
 
 Aplicativo de Windows para enviar e organizar vídeos de vários canais do YouTube. Solte o arquivo, confira o título e quem pode ver, e envie. Tudo fica no seu computador: não há servidor, conta própria nem anúncio.
 
-Esta é a **versão 0.2.4**. O que vem depois está em [PLANO.md](PLANO.md), e as regras do produto em [NewzStudio-v0.2.md](NewzStudio-v0.2.md).
+Esta é a **versão 0.2.5**. O que vem depois está em [PLANO.md](PLANO.md), e as regras do produto em [NewzStudio-v0.2.md](NewzStudio-v0.2.md).
 
 ## Começar
 
@@ -24,6 +24,7 @@ Esta é a **versão 0.2.4**. O que vem depois está em [PLANO.md](PLANO.md), e a
 - **Visão geral:** os próximos vídeos, os atrasados e as tarefas. Com mais de um canal, mostra também as próximas quatro semanas de cada um.
 - **Ideias:** um bloco de notas para os vídeos que você ainda vai gravar.
 - **Busca**, **cópia de segurança diária**, exportação e importação.
+- **Português e inglês:** o aplicativo começa no idioma do computador e troca em Configurações.
 - Tema claro, escuro ou o do computador.
 
 Atalhos: `Ctrl+K` busca, `Ctrl+N` cria um vídeo, `Esc` fecha a janela. Quem já usava o planejamento (roteiro, kanban e projetos) continua com ele: na Produção, `Alt+←` e `Alt+→` mudam a etapa do cartão selecionado.

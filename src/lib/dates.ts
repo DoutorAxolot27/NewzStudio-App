@@ -3,6 +3,7 @@
  * Um dia do calendário é uma chave "AAAA-MM-DD", sem fuso.
  */
 import type { WeekStart } from "./types";
+import { locale } from "./i18n";
 
 export const DEFAULT_TIME = "18:00";
 const DAY_MS = 86_400_000;
@@ -99,21 +100,19 @@ export function addMonths(day: string, amount: number): string {
 
 const dayFormats = new Map<string, Intl.DateTimeFormat>();
 export function formatDay(day: string, options: Intl.DateTimeFormatOptions): string {
-  const key = JSON.stringify(options);
+  const key = locale() + JSON.stringify(options);
   let format = dayFormats.get(key);
   if (!format) {
-    format = new Intl.DateTimeFormat("pt-BR", { ...options, timeZone: "UTC" });
+    format = new Intl.DateTimeFormat(locale(), { ...options, timeZone: "UTC" });
     dayFormats.set(key, format);
   }
   return format.format(asUtc(day));
 }
 
-const relative = new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto" });
-
 /** "hoje", "amanhã", "em 5 dias"; mais longe que uma semana vira data curta. O ano só aparece longe. */
 export function relativeDay(day: string, today: string): string {
   const distance = daysBetween(today, day);
-  if (Math.abs(distance) <= 7) return relative.format(distance, "day");
+  if (Math.abs(distance) <= 7) return new Intl.RelativeTimeFormat(locale(), { numeric: "auto" }).format(distance, "day");
   return formatDay(day, {
     day: "numeric",
     month: "short",
@@ -123,6 +122,10 @@ export function relativeDay(day: string, today: string): string {
 
 /** "20 a 26 de dezembro de 2026" ou "27 de dezembro a 2 de janeiro de 2027". */
 export function weekTitle(first: string, last: string): string {
+  if (locale() !== "pt-BR") {
+    const format = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+    return format.formatRange(asUtc(first), asUtc(last));
+  }
   const sameMonth = first.slice(0, 7) === last.slice(0, 7);
   const start = sameMonth ? String(Number(first.slice(8))) : formatDay(first, { day: "numeric", month: "long" });
   return `${start} a ${formatDay(last, { day: "numeric", month: "long", year: "numeric" })}`;

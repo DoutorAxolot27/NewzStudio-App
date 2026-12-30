@@ -3,9 +3,9 @@ import { useCallback, useEffect, useState } from "react";
 import { deleteCopy, listCopies, restoreCopy } from "../lib/actions";
 import { dayOf, relativeDay, timeOf } from "../lib/dates";
 import { useTimeZone, useToday } from "../lib/hooks";
-import { plural } from "../lib/text";
 import type { Copy } from "../lib/types";
 import { Button, Confirm, IconButton } from "./ui";
+import { plural, t } from "../lib/i18n";
 
 const SHORT = 4;
 
@@ -41,15 +41,15 @@ export function Copies({ title }: { title?: string }) {
           <li key={copy.name}>
             <time dateTime={copy.createdAt}>{when(copy)}</time>
             <span className="muted small">
-              {copy.videos === null ? "Estragada" : plural(copy.videos, "vídeo", "vídeos")}
-              {copy.kind === "antes" && ", feita antes de uma troca"}
+              {copy.videos === null ? t("Estragada") : plural(copy.videos, "vídeo", "vídeos")}
+              {copy.kind === "antes" && `, ${t("feita antes de uma troca")}`}
             </span>
             {copy.videos !== null && (
-              <Button aria-label={`Restaurar a cópia de ${when(copy)}`} disabled={busy} onClick={() => setChosen(copy)}>
-                Restaurar
+              <Button aria-label={t("Restaurar a cópia de {when}", { when: when(copy) })} disabled={busy} onClick={() => setChosen(copy)}>
+                {t("Restaurar")}
               </Button>
             )}
-            <IconButton label={`Apagar a cópia de ${when(copy)}`} disabled={busy} onClick={() => setRemoving(copy)}>
+            <IconButton label={t("Apagar a cópia de {when}", { when: when(copy) })} disabled={busy} onClick={() => setRemoving(copy)}>
               <Trash2 size={16} />
             </IconButton>
           </li>
@@ -57,28 +57,27 @@ export function Copies({ title }: { title?: string }) {
       </ul>
       {copies.length > SHORT && (
         <Button kind="ghost" onClick={() => setAll(!all)}>
-          {all ? "Mostrar menos" : `Mostrar todas (${copies.length})`}
+          {all ? t("Mostrar menos") : t("Mostrar todas ({count})", { count: copies.length })}
         </Button>
       )}
       {removing && (
         <Confirm
-          title={`Apagar a cópia de ${when(removing)}?`}
-          action="Apagar cópia"
+          title={t("Apagar a cópia de {when}?", { when: when(removing) })}
+          action={t("Apagar cópia")}
           onConfirm={() => void deleteCopy(removing.name).then(refresh)}
           onClose={() => setRemoving(null)}
         >
-          Essa cópia não volta. O que está no aplicativo agora e as outras cópias não mudam.
+          {t("Essa cópia não volta. O que está no aplicativo agora e as outras cópias não mudam.")}
         </Confirm>
       )}
       {chosen && (
         <Confirm
-          title={`Voltar para a cópia de ${when(chosen)}?`}
-          action="Restaurar"
+          title={t("Voltar para a cópia de {when}?", { when: when(chosen) })}
+          action={t("Restaurar")}
           onConfirm={() => void restore(chosen)}
           onClose={() => setChosen(null)}
         >
-          Vídeos, projetos, canais e configurações voltam a ser como estavam. O que existe agora é guardado antes,
-          então dá para desfazer.
+          {t("Vídeos, projetos, canais e configurações voltam a ser como estavam. O que existe agora é guardado antes, então dá para desfazer.")}
         </Confirm>
       )}
     </div>

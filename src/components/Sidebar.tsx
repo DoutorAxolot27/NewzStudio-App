@@ -11,8 +11,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { go, search, useStore, type View } from "../lib/store";
+import { t, type Label } from "../lib/i18n";
 
-type Item = { view: View; label: string; icon: LucideIcon; planning?: boolean };
+type Item = { view: View; label: Label; icon: LucideIcon; planning?: boolean };
 
 const ITEMS: Item[] = [
   { view: "canais", label: "Canais", icon: Tv },
@@ -46,7 +47,7 @@ function NavItem({ item }: { item: Item }) {
     <li>
       <button type="button" className="nav-item" aria-current={active ? "page" : undefined} onClick={() => go(item.view)}>
         <Icon size={17} strokeWidth={1.9} />
-        <span>{item.label}</span>
+        <span>{t(item.label)}</span>
         {item.view === "publicar" && <Sending />}
       </button>
     </li>
@@ -58,19 +59,19 @@ function Sending() {
   const live = useStore((s) => s.live);
   if (!live) return null;
   const percent = Math.floor((live.sent / live.total) * 100);
-  return <small aria-label={`enviando, ${percent}%`}>{percent}%</small>;
+  return <small aria-label={t("enviando, {percent}%", { percent })}>{percent}%</small>;
 }
 
 export function Sidebar() {
   const planning = useStore((s) => s.settings.planning);
   return (
-    <nav className="sidebar" aria-label="Principal">
+    <nav className="sidebar" aria-label={t("Principal")}>
       <p className="wordmark">
         <Mark /> NewzStudio
       </p>
       <button type="button" className="search-button" aria-keyshortcuts="Control+K" onClick={() => search(true)}>
         <Search size={15} strokeWidth={2} />
-        <span>Buscar</span>
+        <span>{t("Buscar")}</span>
         <kbd aria-hidden="true">Ctrl K</kbd>
       </button>
       <ul>
@@ -79,7 +80,7 @@ export function Sidebar() {
         ))}
       </ul>
       <ul className="nav-end">
-        <NavItem item={{ view: "configuracoes", label: "Configurações", icon: Settings }} />
+        <NavItem item={{ view: "configuracoes", label: "Configurações" as const, icon: Settings }} />
       </ul>
     </nav>
   );

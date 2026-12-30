@@ -6,12 +6,13 @@ import { statusLabel } from "../lib/publish";
 import { openVideo, search, useStore } from "../lib/store";
 import type { Video } from "../lib/types";
 import { Badge, Modal, useClose } from "./ui";
+import { t } from "../lib/i18n";
 
 const LIMIT = 30;
 
 export function Search() {
   return (
-    <Modal label="Buscar vídeos" lightDismiss onClose={() => search(false)}>
+    <Modal label={t("Buscar vídeos")} lightDismiss onClose={() => search(false)}>
       <SearchBody />
     </Modal>
   );
@@ -53,7 +54,7 @@ function SearchBody() {
     }
   };
 
-  const empty = videos.length === 0 ? "Nenhum vídeo ainda." : "Nada encontrado. Tente outra palavra ou só um pedaço dela.";
+  const empty = videos.length === 0 ? t("Nenhum vídeo ainda.") : t("Nada encontrado. Tente outra palavra ou só um pedaço dela.");
   return (
     <div className="search">
       <div className="search-box">
@@ -68,9 +69,9 @@ function SearchBody() {
           }}
           onKeyDown={onKeyDown}
           maxLength={200}
-          placeholder={planning ? "Título, ideia ou roteiro" : "Título ou anotação"}
+          placeholder={planning ? t("Título, ideia ou roteiro") : t("Título ou anotação")}
           role="combobox"
-          aria-label="Buscar vídeos"
+          aria-label={t("Buscar vídeos")}
           aria-expanded={found.length > 0}
           aria-controls={`${id}-list`}
           aria-activedescendant={found.length ? `${id}-${current}` : undefined}
@@ -78,8 +79,8 @@ function SearchBody() {
           spellCheck={false}
         />
       </div>
-      {found.length > 0 && !settled.trim() && <p className="search-note">Mexidos por último</p>}
-      <ul ref={list} id={`${id}-list`} role="listbox" aria-label="Vídeos encontrados">
+      {found.length > 0 && !settled.trim() && <p className="search-note">{t("Mexidos por último")}</p>}
+      <ul ref={list} id={`${id}-list`} role="listbox" aria-label={t("Vídeos encontrados")}>
         {found.map(({ video, title, excerpt }, index) => (
           <li
             key={video.id}
@@ -94,7 +95,7 @@ function SearchBody() {
               <strong><Parts parts={title} /></strong>
               {excerpt && (
                 <span className="muted small">
-                  {excerpt.field === "script" ? "Roteiro: " : planning ? "Ideia: " : "Anotação: "}
+                  {excerpt.field === "script" ? t("Roteiro") : planning ? t("Ideia") : t("Anotação")}:{" "}
                   <Parts parts={excerpt.parts} />
                 </span>
               )}
@@ -104,7 +105,7 @@ function SearchBody() {
         ))}
       </ul>
       <p className="search-note" role="status">
-        {found.length === 0 ? empty : settled.trim() && total > LIMIT ? `Mostrando ${LIMIT} de ${total}.` : ""}
+        {found.length === 0 ? empty : settled.trim() && total > LIMIT ? t("Mostrando {count} de {total}.", { count: LIMIT, total }) : ""}
       </p>
     </div>
   );

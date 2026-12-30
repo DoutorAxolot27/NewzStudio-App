@@ -45,7 +45,7 @@ pub struct PresetInput {
     pub times: Vec<String>,
 }
 
-/// Como um vídeo nasce sem nenhum padrão: igual aos valores iniciais do banco.
+/// Como um vídeo nasce sem nenhum padrão: igual aos valores iniciais do banco, a não ser pelo idioma.
 impl Default for PresetInput {
     fn default() -> Self {
         Self {
@@ -54,7 +54,7 @@ impl Default for PresetInput {
             description: String::new(),
             tags: Vec::new(),
             category: "22".into(),
-            language: "pt-BR".into(),
+            language: crate::language::of_videos(),
             visibility: "private".into(),
             made_for_kids: None,
             playlists: Vec::new(),

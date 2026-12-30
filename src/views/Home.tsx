@@ -8,8 +8,8 @@ import { GRID_DAYS, layoutBlocks, upcoming } from "../lib/schedule";
 import { statusLabel } from "../lib/publish";
 import { STAGES } from "../lib/stages";
 import { compose, go, openVideo, useStore } from "../lib/store";
-import { plural } from "../lib/text";
 import type { Channel, Video } from "../lib/types";
+import { plural, t } from "../lib/i18n";
 
 export function Home() {
   const today = useToday();
@@ -19,13 +19,13 @@ export function Home() {
   const date = formatDay(today, { weekday: "long", day: "numeric", month: "long" });
   return (
     <>
-      <PageHeader title="Visão geral" note={`Hoje é ${date}. Aqui você vê o que vai sair e o que falta fazer.`}>
+      <PageHeader title={t("Visão geral")} note={t("Hoje é {date}. Aqui você vê o que vai sair e o que falta fazer.", { date })}>
         <NewVideoButton />
       </PageHeader>
       <div className="home-columns">
         <Upcoming today={today} />
         <section className="panel" aria-labelledby="tarefas">
-          <h2 id="tarefas">Tarefas</h2>
+          <h2 id="tarefas">{t("Tarefas")}</h2>
           <TaskList />
         </section>
       </div>
@@ -59,21 +59,21 @@ function Grid({ today }: { today: string }) {
 
   if (channels.length === 0) {
     return (
-      <Empty title="Nenhum canal ainda">
-        <p>Com um canal, esta grade mostra o que está marcado para as próximas quatro semanas.</p>
-        <Button onClick={() => go("canais")}>Ir para Canais</Button>
+      <Empty title={t("Nenhum canal ainda")}>
+        <p>{t("Com um canal, esta grade mostra o que está marcado para as próximas quatro semanas.")}</p>
+        <Button onClick={() => go("canais")}>{t("Ir para Canais")}</Button>
       </Empty>
     );
   }
 
   return (
     <section className="weeks" aria-labelledby="semanas">
-      <h2 id="semanas">Próximas quatro semanas</h2>
-      <p className="muted">Cada linha é um canal e cada coluna é um dia. Clique em um dia para marcar um vídeo.</p>
+      <h2 id="semanas">{t("Próximas quatro semanas")}</h2>
+      <p className="muted">{t("Cada linha é um canal e cada coluna é um dia. Clique em um dia para marcar um vídeo.")}</p>
       <div className="grid">
         <div className="grid-row grid-head">
           <p>
-            {planned === 0 ? "Nada marcado" : `${plural(planned, "vídeo marcado", "vídeos marcados")}`}
+            {planned === 0 ? t("Nada marcado") : plural(planned, "vídeo marcado", "vídeos marcados")}
           </p>
           <div className="grid-days" aria-hidden="true">
             {days.map((day, index) => (
@@ -107,7 +107,7 @@ function Grid({ today }: { today: string }) {
                   aria-hidden="true"
                   className={`grid-cell ${dayClass(day, index)}`}
                   style={{ gridColumn: index + 1 }}
-                  title={`Planejar em ${formatDay(day, { day: "numeric", month: "long" })}`}
+                  title={t("Planejar em {day}", { day: formatDay(day, { day: "numeric", month: "long" }) })}
                   onClick={() => compose({ channelId: channel.id, day })}
                 />
               ))}
@@ -148,7 +148,7 @@ function Pipeline() {
   const videos = useStore((s) => s.videos);
   const channels = useChannelMap();
   return (
-    <section className="pipeline" aria-label="Vídeos por etapa">
+    <section className="pipeline" aria-label={t("Vídeos por etapa")}>
       {STAGES.map((stage) => {
         const inStage = videos
           .filter((v) => v.stage === stage.id)
@@ -156,7 +156,7 @@ function Pipeline() {
         return (
           <div key={stage.id} className="pipeline-stage">
             <button type="button" className="pipeline-link" onClick={() => go("producao")}>
-              {stage.label} <span>{inStage.length}</span>
+              {t(stage.label)} <span>{inStage.length}</span>
             </button>
             <div className="dots">
               {inStage.slice(0, DOTS).map((video) => (
@@ -178,7 +178,7 @@ function Dot({ video, channel }: { video: Video; channel: Channel | undefined })
       className="dot"
       style={channelStyle(channel)}
       title={video.title}
-      aria-label={`Abrir ${video.title}`}
+      aria-label={t("Abrir {title}", { title: video.title })}
       onClick={() => openVideo(video.id)}
     />
   );
@@ -195,11 +195,11 @@ function Upcoming({ today }: { today: string }) {
 
   return (
     <section className="panel" aria-labelledby="proximos">
-      <h2 id="proximos">Próximos vídeos</h2>
+      <h2 id="proximos">{t("Próximos vídeos")}</h2>
       {shown.length === 0 ? (
         <>
-          <p className="muted">Nada marcado ainda. Os vídeos com data aparecem aqui, do mais próximo ao mais distante.</p>
-          <Button className="panel-more" onClick={() => go("calendario")}>Abrir calendário</Button>
+          <p className="muted">{t("Nada marcado ainda. Os vídeos com data aparecem aqui, do mais próximo ao mais distante.")}</p>
+          <Button className="panel-more" onClick={() => go("calendario")}>{t("Abrir calendário")}</Button>
         </>
       ) : (
         <ul className="rows">
@@ -224,7 +224,7 @@ function VideoRow({ video, today, late }: { video: Video; today: string; late: b
         <span className="row-title">{video.title}</span>
         <span className="muted">{statusLabel(video.stage, planning)}</span>
         <time dateTime={video.scheduledAt!} className={late ? "late" : ""}>
-          {late && "Atrasado, "}
+          {late && `${t("Atrasado")}, `}
           {relativeDay(day, today)}, {timeOf(video.scheduledAt!, timeZone)}
         </time>
       </button>

@@ -4,13 +4,15 @@ import { chooseCredential, openSite, removeCredential } from "../lib/actions";
 import { api, messageOf } from "../lib/api";
 import { toast, useStore } from "../lib/store";
 import { Button, Confirm, Modal, ModalHeader, useClose } from "./ui";
+import { t } from "../lib/i18n";
+import { rich } from "./rich";
 
 /** Liga um canal ao YouTube. O login acontece no navegador, na página do próprio Google. */
 export function Connect(props: { channelId: number | null }) {
   const ready = useStore((s) => s.google.ready);
   return (
-    <Modal label="Conectar ao YouTube" onClose={() => useStore.setState({ connecting: null })}>
-      <ModalHeader title={ready ? "Conectar ao YouTube" : "Preparar o acesso ao YouTube"} />
+    <Modal label={t("Conectar ao YouTube")} onClose={() => useStore.setState({ connecting: null })}>
+      <ModalHeader title={ready ? t("Conectar ao YouTube") : t("Preparar o acesso ao YouTube")} />
       {ready ? <Login {...props} /> : <Credential />}
     </Modal>
   );
@@ -44,8 +46,8 @@ function Login({ channelId }: { channelId: number | null }) {
         useStore.setState({ channels, connections, playlists: result.playlists });
         const made = connections.find((c) => c.channelId === result.id);
         if (!made?.playlists) {
-          toast(`“${made?.title}” está conectado, mas faltou uma permissão. Conecte de novo e marque todas.`, "error");
-        } else toast(`“${made?.title}” está conectado.`);
+          toast(t("“{channel}” está conectado, mas faltou uma permissão. Conecte de novo e marque todas.", { channel: made?.title ?? "" }), "error");
+        } else toast(t("“{channel}” está conectado.", { channel: made.title }));
         close();
       }
     } catch (error) {
@@ -60,24 +62,23 @@ function Login({ channelId }: { channelId: number | null }) {
     <div className="form">
       {waiting ? (
         <>
-          <p>Termine na página do Google, no navegador. Esta janela fecha sozinha quando o canal estiver conectado.</p>
+          <p>{t("Termine na página do Google, no navegador. Esta janela fecha sozinha quando o canal estiver conectado.")}</p>
           <Steps channel={expected} />
         </>
       ) : (
         <>
-          <p>A página do Google vai abrir no navegador. Lá, faça assim:</p>
+          <p>{t("A página do Google vai abrir no navegador. Lá, faça assim:")}</p>
           <Steps channel={expected} />
           <p className="muted small">
-            Com as permissões, o NewzStudio pode gerenciar o canal. Hoje ele só envia os vídeos que você confirmar e os
-            coloca nas playlists. Não muda nem apaga nada do que já está lá.
+            {t("Com as permissões, o NewzStudio pode gerenciar o canal. Hoje ele só envia os vídeos que você confirmar e os coloca nas playlists. Não muda nem apaga nada do que já está lá.")}
           </p>
           <OwnCredential />
           <p className="muted small">
-            O NewzStudio nunca vê sua senha. Ele usa os Serviços de API do YouTube.
+            {t("O NewzStudio nunca vê sua senha. Ele usa os Serviços de API do YouTube.")}
             <br />
-            <button type="button" className="link" onClick={() => setPolicy(true)}>Privacidade</button>{" · "}
-            <button type="button" className="link" onClick={() => void openSite("terms")}>Termos do YouTube</button>{" · "}
-            <button type="button" className="link" onClick={() => void openSite("privacy")}>Política do Google</button>
+            <button type="button" className="link" onClick={() => setPolicy(true)}>{t("Privacidade")}</button>{" · "}
+            <button type="button" className="link" onClick={() => void openSite("terms")}>{t("Termos do YouTube")}</button>{" · "}
+            <button type="button" className="link" onClick={() => void openSite("privacy")}>{t("Política do Google")}</button>
           </p>
         </>
       )}
@@ -86,15 +87,15 @@ function Login({ channelId }: { channelId: number | null }) {
         {waiting ? (
           <>
             <p className="waiting" role="status">
-              <LoaderCircle size={16} className="spin" /> Esperando o Google
+              <LoaderCircle size={16} className="spin" /> {t("Esperando o Google")}
             </p>
-            <Button onClick={() => void api.stopConnecting()}>Parar</Button>
+            <Button onClick={() => void api.stopConnecting()}>{t("Parar")}</Button>
           </>
         ) : (
           <>
-            <Button onClick={close}>Cancelar</Button>
+            <Button onClick={close}>{t("Cancelar")}</Button>
             <Button kind="primary" onClick={() => void start()}>
-              <ExternalLink size={15} /> Abrir a página do Google
+              <ExternalLink size={15} /> {t("Abrir a página do Google")}
             </Button>
           </>
         )}
@@ -109,13 +110,12 @@ function Steps({ channel }: { channel: string | undefined }) {
   const builtIn = useStore((s) => s.google.builtIn);
   return (
     <ol className="plain-steps">
-      <li>Entre na sua conta e escolha {channel ? <>o canal <strong>{channel}</strong></> : "o canal"}.</li>
+      <li>{channel ? rich("Entre na sua conta e escolha o canal *{channel}*.", { channel }) : t("Entre na sua conta e escolha o canal.")}</li>
       <li>
-        Se aparecer “O Google não verificou este app”, clique em <strong>Avançado</strong> e em{" "}
-        <strong>Acessar (não seguro)</strong>, ou em <strong>Continuar</strong>.
-        {!builtIn && " O aviso é esperado, porque a credencial é sua: confira se o e-mail mostrado é o de quem a criou."}
+        {rich("Se aparecer “O Google não verificou este app”, clique em *Avançado* e em *Acessar (não seguro)*, ou em *Continuar*.")}{" "}
+        {!builtIn && t("O aviso é esperado, porque a credencial é sua: confira se o e-mail mostrado é o de quem a criou.")}
       </li>
-      <li>Marque <strong>todas as permissões</strong> e confirme.</li>
+      <li>{rich("Marque *todas as permissões* e confirme.")}</li>
     </ol>
   );
 }
@@ -128,22 +128,22 @@ function OwnCredential() {
   if (builtIn) return null;
   return (
     <details className="more-options">
-      <summary>Usar outra credencial</summary>
+      <summary>{t("Usar outra credencial")}</summary>
       <p className="muted small">
-        O login usa a credencial do Google que você escolheu.{" "}
-        <button type="button" className="link" onClick={() => void chooseCredential()}>Trocar credencial</button>{" · "}
-        <button type="button" className="link" onClick={() => setRemoving(true)}>Apagar credencial</button>
+        {t("O login usa a credencial do Google que você escolheu.")}{" "}
+        <button type="button" className="link" onClick={() => void chooseCredential()}>{t("Trocar credencial")}</button>{" · "}
+        <button type="button" className="link" onClick={() => setRemoving(true)}>{t("Apagar credencial")}</button>
       </p>
       {removing && (
         <Confirm
-          title="Apagar a credencial?"
-          action="Apagar"
+          title={t("Apagar a credencial?")}
+          action={t("Apagar")}
           onConfirm={() => void removeCredential()}
           onClose={() => setRemoving(false)}
         >
           {linked
-            ? "Os canais conectados precisarão entrar de novo com outra credencial."
-            : "Para conectar um canal, será preciso escolher o arquivo de novo."}
+            ? t("Os canais conectados precisarão entrar de novo com outra credencial.")
+            : t("Para conectar um canal, será preciso escolher o arquivo de novo.")}
         </Confirm>
       )}
     </details>
@@ -157,37 +157,27 @@ function Credential() {
   return (
     <div className="form">
       <p>
-        O Google pede que cada aplicativo se identifique com uma credencial. Você cria a sua uma vez, de graça, em uns 10
-        minutos.
+        {t("O Google pede que cada aplicativo se identifique com uma credencial. Você cria a sua uma vez, de graça, em uns 10 minutos.")}
       </p>
       <ol className="plain-steps">
+        <li>{rich("Abra o [Google Cloud] e crie um projeto com qualquer nome.", null, [() => void openSite("cloud")])}</li>
+        <li>{rich("Na busca do alto da página, procure *YouTube Data API v3* e clique em *Ativar*.")}</li>
         <li>
-          Abra o{" "}
-          <button type="button" className="link" onClick={() => void openSite("cloud")}>Google Cloud</button> e crie um
-          projeto com qualquer nome.
+          {rich("Procure *Google Auth Platform*, comece a configuração, preencha o nome e o e-mail e escolha *Externo*.")}
         </li>
         <li>
-          Na busca do alto da página, procure <strong>YouTube Data API v3</strong> e clique em Ativar.
+          {rich("Em *Público-alvo*, *Usuários de teste*, adicione o e-mail da conta de cada canal. Sem isso, o Google bloqueia o login.")}
         </li>
         <li>
-          Procure <strong>Google Auth Platform</strong>, comece a configuração, preencha o nome e o e-mail e escolha{" "}
-          <strong>Externo</strong>.
+          {rich("Em *Clientes*, crie um cliente do tipo *App para computador* e baixe o arquivo JSON.")}
         </li>
-        <li>
-          Em <strong>Público-alvo</strong>, <strong>Usuários de teste</strong>, adicione o e-mail da conta de cada canal.
-          Sem isso, o Google bloqueia o login.
-        </li>
-        <li>
-          Em <strong>Clientes</strong>, crie um cliente do tipo <strong>App para computador</strong> e baixe o arquivo
-          JSON.
-        </li>
-        <li>Escolha esse arquivo aqui embaixo. Depois pode apagar: ele fica guardado no cofre de senhas do computador.</li>
+        <li>{t("Escolha esse arquivo aqui embaixo. Depois pode apagar: ele fica guardado no cofre de senhas do computador.")}</li>
       </ol>
       <p className="muted small">
-        Com o projeto em teste, o login vence a cada 7 dias. Para não vencer, publique o projeto em Público-alvo.
+        {t("Com o projeto em teste, o login vence a cada 7 dias. Para não vencer, publique o projeto em Público-alvo.")}
       </p>
       <div className="form-actions">
-        <Button onClick={close}>Agora não</Button>
+        <Button onClick={close}>{t("Agora não")}</Button>
         <Button
           kind="primary"
           disabled={busy}
@@ -196,7 +186,7 @@ function Credential() {
             void chooseCredential().then(() => setBusy(false));
           }}
         >
-          <FileKey size={15} /> Escolher o arquivo
+          <FileKey size={15} /> {t("Escolher o arquivo")}
         </Button>
       </div>
     </div>
@@ -205,30 +195,28 @@ function Credential() {
 
 export function Privacy({ onClose }: { onClose: () => void }) {
   return (
-    <Modal label="Privacidade" lightDismiss onClose={onClose}>
-      <ModalHeader title="Privacidade" />
+    <Modal label={t("Privacidade")} lightDismiss onClose={onClose}>
+      <ModalHeader title={t("Privacidade")} />
       <div className="form policy">
-        <p>O NewzStudio não tem servidor, conta própria, anúncios nem rastreamento. Quem o criou não recebe nada do que você faz aqui.</p>
+        <p>{t("O NewzStudio não tem servidor, conta própria, anúncios nem rastreamento. Quem o criou não recebe nada do que você faz aqui.")}</p>
         <ul>
-          <li><Check size={15} /> Vídeos, textos e datas ficam só neste computador.</li>
-          <li><Check size={15} /> O aplicativo só conversa com o Google e o YouTube, e só depois que você conecta um canal.</li>
+          <li><Check size={15} /> {t("Vídeos, textos e datas ficam só neste computador.")}</li>
+          <li><Check size={15} /> {t("O aplicativo só conversa com o Google e o YouTube, e só depois que você conecta um canal.")}</li>
           <li>
-            <Check size={15} /> Para isso, ele lê o nome, a foto e o identificador do canal e a situação dos vídeos que você
-            enviou por aqui. Ele não lê comentários, inscritos nem estatísticas.
+            <Check size={15} /> {t("Para isso, ele lê o nome, a foto e o identificador do canal e a situação dos vídeos que você enviou por aqui. Ele não lê comentários, inscritos nem estatísticas.")}
           </li>
           <li>
-            <Check size={15} /> Ele também lê o nome das suas playlists e coloca nelas os vídeos que você marcar. A permissão
-            de gerenciar o canal deixaria fazer mais, mas nada além disso é criado, mudado ou apagado nele.
+            <Check size={15} /> {t("Ele também lê o nome das suas playlists e coloca nelas os vídeos que você marcar. A permissão de gerenciar o canal deixaria fazer mais, mas nada além disso é criado, mudado ou apagado nele.")}
           </li>
-          <li><Check size={15} /> A autorização e a credencial ficam no cofre de senhas do sistema. Elas não entram nas cópias nem na exportação.</li>
-          <li><Check size={15} /> Desconectar um canal apaga a autorização daqui e pede ao Google para cancelá-la.</li>
+          <li><Check size={15} /> {t("A autorização e a credencial ficam no cofre de senhas do sistema. Elas não entram nas cópias nem na exportação.")}</li>
+          <li><Check size={15} /> {t("Desconectar um canal apaga a autorização daqui e pede ao Google para cancelá-la.")}</li>
         </ul>
         <p>
-          O envio usa os Serviços de API do YouTube e segue os{" "}
-          <button type="button" className="link" onClick={() => void openSite("terms")}>Termos do YouTube</button> e a{" "}
-          <button type="button" className="link" onClick={() => void openSite("privacy")}>Política de Privacidade do Google</button>.
-          Você também pode tirar o acesso na{" "}
-          <button type="button" className="link" onClick={() => void openSite("permissions")}>página de permissões da sua conta</button>.
+          {rich(
+            "O envio usa os Serviços de API do YouTube e segue os [Termos do YouTube] e a [Política de Privacidade do Google]. Você também pode tirar o acesso na [página de permissões da sua conta].",
+            null,
+            [() => void openSite("terms"), () => void openSite("privacy"), () => void openSite("permissions")],
+          )}
         </p>
       </div>
     </Modal>

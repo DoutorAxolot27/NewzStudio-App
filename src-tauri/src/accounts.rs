@@ -3,6 +3,7 @@
 
 use crate::error::{AppError, Result};
 use crate::google::{Client, Identity, Pending};
+use crate::language::say;
 use crate::playlists::{self, Playlist};
 use crate::sender::{Event, Studio};
 use crate::uploads;
@@ -153,7 +154,7 @@ fn save(
                 .take(60)
                 .collect();
             let name = match name.trim() {
-                "" => "Meu canal",
+                "" => say("Meu canal", "My channel"),
                 name => name,
             };
             let count: i64 = tx.query_row("SELECT count(*) FROM channels", [], |r| r.get(0))?;
@@ -188,7 +189,7 @@ impl Studio {
             .get(CLIENT_KEY)?
             .and_then(|json| serde_json::from_str(&json).ok())
             .ok_or_else(|| {
-                AppError::invalid("Falta a credencial do Google. Adicione em Configurações.")
+                AppError::invalid("Falta a credencial do Google. Escolha uma ao conectar o canal.")
             })
     }
 
@@ -409,22 +410,32 @@ fn answer(mut stream: TcpStream, state: &str) -> Option<Answer> {
     let (status, title, text) = match answer {
         Some(Answer::Code(_)) => (
             "200 OK",
-            "Tudo certo por aqui",
-            "Volte ao NewzStudio para terminar. Você já pode fechar esta aba.",
+            say("Tudo certo por aqui", "All set here"),
+            say(
+                "Volte ao NewzStudio para terminar. Você já pode fechar esta aba.",
+                "Go back to NewzStudio to finish. You can close this tab now.",
+            ),
         ),
         Some(Answer::Denied) => (
             "200 OK",
-            "Nada foi autorizado",
-            "Volte ao NewzStudio se quiser tentar de novo. Você já pode fechar esta aba.",
+            say("Nada foi autorizado", "Nothing was authorized"),
+            say(
+                "Volte ao NewzStudio se quiser tentar de novo. Você já pode fechar esta aba.",
+                "Go back to NewzStudio if you want to try again. You can close this tab now.",
+            ),
         ),
         None => (
             "404 Not Found",
-            "Nada por aqui",
-            "Esta página só serve para o login do NewzStudio.",
+            say("Nada por aqui", "Nothing here"),
+            say(
+                "Esta página só serve para o login do NewzStudio.",
+                "This page is only used to sign in to NewzStudio.",
+            ),
         ),
     };
+    let lang = say("pt-BR", "en");
     let page = format!(
-        "<!doctype html><html lang=\"pt-BR\"><meta charset=\"utf-8\"><title>NewzStudio</title>\
+        "<!doctype html><html lang=\"{lang}\"><meta charset=\"utf-8\"><title>NewzStudio</title>\
          <style>:root{{color-scheme:light dark}}body{{font:16px/1.5 'Segoe UI',system-ui,sans-serif;\
          display:grid;place-content:center;min-height:90vh;margin:0 24px}}h1{{font-size:26px;margin:0}}\
          p{{margin:8px 0;max-width:44ch}}</style><h1>{title}</h1><p>{text}</p></html>"

@@ -13,6 +13,9 @@ src/                    React + TypeScript
   lib/dates.ts          dias e horários, sempre no fuso do computador; nunca use getDate()/setDate() nas telas
   lib/hooks.ts          relógio único, salvamento automático e fechamento seguro
   lib/search.ts         busca sem acentos
+  lib/i18n.ts           idioma da tela; `t("texto em português")` é a chave da tradução
+  lib/en.ts             os textos da tela em inglês
+  lib/backend.ts        os avisos do Rust em inglês, traduzidos ao mostrar
   lib/sort.ts           arrastar para reordenar listas
   components/  views/   peças compartilhadas e uma tela por arquivo
   styles/base.css       cores e controles; escuro é cinza neutro, sem verde
@@ -28,6 +31,7 @@ src-tauri/
   src/google.rs         login e API do YouTube, sem regra de negócio
   src/accounts.rs       conectar e desconectar canais
   src/vault.rs          cofre de senhas do sistema
+  src/language.rs       idioma das janelas do sistema e dos vídeos novos, dito pela tela
   src/fake.rs           Google falso dos testes em Rust
   src/commands.rs       repasse dos comandos, sem regra de negócio
   src/db.rs             abertura, migrations e troca de todos os dados
@@ -51,7 +55,7 @@ e2e/                    controla o .exe real com dados temporários e um Google 
 - Um vídeo excluído fica em `videos` com `deleted_at`. Toda consulta de vídeos em uso precisa de `deleted_at IS NULL`.
 - Mudar o padrão do canal nunca troca o que a pessoa escreveu: só o que ainda está igual ao padrão anterior.
 - Conectar pede sempre as três permissões, incluindo `youtube.force-ssl`, por decisão do dono em 29/12/2026. Quem recusar a terceira só fica sem as playlists. Usar essa permissão para algo novo (mudar ou apagar no canal) exige atualizar antes a janela de conectar e `docs/PRIVACIDADE.md`.
-- Todo texto de tela é em português do Brasil.
+- Todo texto de tela é escrito em português do Brasil e tem versão em inglês: use `t`, `rich` ou `plural` e traduza em `en.ts`. O Rust escreve os avisos só em português, e a versão em inglês fica em `backend.ts`; o que o Rust mostra sem passar pela tela usa `say`. Os testes de `i18n.test.ts` acusam o que faltar.
 - O aplicativo é para qualquer pessoa: nada de canais, nomes, contas ou caminhos de alguém no código, nos testes ou no banco inicial. Só o crédito à EMGN, ao EMGN Studio e à APSO Studio pode aparecer. Nos testes, use canais inventados.
 - A tela não recebe caminhos completos, a não ser o da prévia, e nunca os mostra.
 - Simples por padrão: roteiro, etapas e projetos só aparecem com `settings.planning`. Desde a 0.2.3, só quem já usava tem a opção, e apenas para desligar.

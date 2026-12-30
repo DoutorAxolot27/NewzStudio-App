@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
+import { en } from "./lib/en";
 import { useStore } from "./lib/store";
 import type { Connection, Copy, Preset, Settings, Snapshot, Trashed, Upload, Video } from "./lib/types";
 
@@ -50,8 +51,8 @@ const snapshot = (videos: Video[] = []): Snapshot => ({
   projects: [], videos, tasks: [], templates: [], presets: [], playlists: [],
   connections: [connection],
   uploads: [], google: { ready: true, builtIn: false },
-  settings: { theme: "dark", weekStart: "sunday", planning: false, ...preferences },
-  version: "0.2.4", ...extra,
+  settings: { theme: "dark", weekStart: "sunday", planning: false, language: "pt", ...preferences },
+  version: "0.2.5", ...extra,
 });
 
 function backend(videos: Video[] = []) {
@@ -68,6 +69,7 @@ function backend(videos: Video[] = []) {
     calls.push({ cmd, args: payload });
     if (fail[cmd]) throw fail[cmd];
     if (cmd === "load") return snapshot(videos);
+    if (cmd === "settings_update") return { ...useStore.getState().settings, ...payload.patch };
     if (cmd === "copy_list") return copies;
     if (cmd === "copy_restore" || cmd === "data_import") return { videos: 1, projects: 0 };
     if (cmd === "video_create") return video({ ...payload.input, id: 50 });
@@ -143,6 +145,57 @@ describe("aplicativo", () => {
       expect(screen.getByRole("heading", { level: 1 })).toBeTruthy();
     }
     act(() => useStore.setState({ view: "producao" }));
+  });
+
+  it("troca de idioma em Configurações, sem precisar abrir de novo", async () => {
+    backend([video({ title: "My game", scheduledAt: new Date().toISOString() }), ready({ id: 2, title: "My lesson" })]);
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: "Configurações" }));
+    expect(document.documentElement.lang).toBe("pt-BR");
+    expect(sent("language_use").at(-1)).toEqual({ language: "pt", videos: "pt-BR" });
+    await userEvent.click(screen.getByRole("radio", { name: "English" }));
+    expect(sent("settings_update")).toEqual([{ patch: { language: "en" } }]);
+    expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
+    expect(document.documentElement.lang).toBe("en-US");
+    expect(sent("language_use").at(-1)).toEqual({ language: "en", videos: "pt-BR" });
+
+    // Nenhuma tela mostra um texto que tem tradução, nem uma palavra com acento.
+    const leftovers = () => {
+      const texts: string[] = [];
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) texts.push(walker.currentNode.textContent!);
+      for (const element of document.querySelectorAll("*")) {
+        for (const name of ["aria-label", "title", "placeholder", "alt", "aria-roledescription"]) texts.push(element.getAttribute(name) ?? "");
+      }
+      const same = (text: string) => (en as Record<string, string>)[text] === text;
+      return texts.map((text) => text.trim()).filter((text) => text && text !== "Português" && !same(text))
+        .filter((text) => text in en || /[à-úÀ-Ú]/.test(text));
+    };
+    act(() => useStore.setState((s) => ({
+      settings: { ...s.settings, planning: true },
+      channels: s.channels.map((c) => ({ ...c, name: `Channel ${c.id}` })),
+      profiles: [{ id: 1, alias: "Main" }],
+    })));
+    for (const view of ["canais", "publicar", "calendario", "inicio", "ideias", "producao", "projetos", "configuracoes"] as const) {
+      act(() => useStore.setState({ view }));
+      expect(leftovers(), view).toEqual([]);
+    }
+    for (const editing of [1, 2]) {
+      act(() => useStore.setState({ editing }));
+      await screen.findByRole("textbox", { name: "Title" });
+      expect(leftovers(), `video ${editing}`).toEqual([]);
+    }
+  });
+
+  it("mostra em inglês o aviso que o backend escreveu em português", async () => {
+    preferences = { language: "en" };
+    fail.load = { code: "unavailable", message: "Não foi possível abrir os dados do NewzStudio. Outro programa está usando o arquivo." };
+    backend();
+    Object.defineProperty(navigator, "language", { value: "en-US", configurable: true });
+    render(<App />);
+    expect(await screen.findByText("NewzStudio's data couldn't be opened. Another program is using the file.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    Object.defineProperty(navigator, "language", { value: "pt-BR", configurable: true });
   });
 
   it("cria um vídeo com Ctrl+N e abre o editor", async () => {

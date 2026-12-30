@@ -5,7 +5,9 @@ import { createVideo, moveVideo } from "../lib/actions";
 import { dayOf, relativeDay } from "../lib/dates";
 import { useChannelMap, useTimeZone, useToday } from "../lib/hooks";
 import { go, openVideo, toast, useStore } from "../lib/store";
-import { TITLE_MAX, plural } from "../lib/text";
+import { TITLE_MAX } from "../lib/text";
+import { plural, t } from "../lib/i18n";
+import { rich } from "../components/rich";
 
 export function Ideas() {
   const channels = useStore((s) => s.channels);
@@ -40,11 +42,11 @@ export function Ideas() {
 
   return (
     <div className="narrow">
-      <PageHeader title="Ideias" note={planning ? "Anote agora, desenvolva depois." : "Um bloco de notas para os vídeos que você ainda vai gravar."} />
+      <PageHeader title={t("Ideias")} note={planning ? t("Anote agora, desenvolva depois.") : t("Um bloco de notas para os vídeos que você ainda vai gravar.")} />
       {channels.length === 0 ? (
-        <Empty title="Crie um canal primeiro">
-          <p>Toda ideia pertence a um canal.</p>
-          <Button onClick={() => go("canais")}>Ir para Canais</Button>
+        <Empty title={t("Crie um canal primeiro")}>
+          <p>{t("Toda ideia pertence a um canal.")}</p>
+          <Button onClick={() => go("canais")}>{t("Ir para Canais")}</Button>
         </Empty>
       ) : (
         <form className="capture" onSubmit={add}>
@@ -53,8 +55,8 @@ export function Ideas() {
             value={title}
             maxLength={TITLE_MAX}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Escreva a ideia e aperte Enter"
-            aria-label="Nova ideia"
+            placeholder={t("Escreva a ideia e aperte Enter")}
+            aria-label={t("Nova ideia")}
             autoFocus
           />
           <div className="capture-foot">
@@ -62,16 +64,16 @@ export function Ideas() {
               <ChannelPicker compact channels={channels} value={channelId ?? 0} onChange={setPicked} />
             )}
             <Button kind="primary" type="submit" disabled={!title.trim() || busy}>
-              <Plus size={16} /> Guardar
+              <Plus size={16} /> {t("Guardar")}
             </Button>
           </div>
         </form>
       )}
       {ideas.length === 0 && channels.length > 0 && !planning && (
         <ol className="plain-steps idea-steps">
-          <li>Escreva a ideia do vídeo ali em cima. Ela fica guardada só aqui, para você não esquecer.</li>
-          <li>Clique na ideia para anotar os detalhes.</li>
-          <li>Quando o vídeo estiver gravado, clique em <strong>Já gravei</strong>. Ele vai para a tela Publicar.</li>
+          <li>{t("Escreva a ideia do vídeo ali em cima. Ela fica guardada só aqui, para você não esquecer.")}</li>
+          <li>{t("Clique na ideia para anotar os detalhes.")}</li>
+          <li>{rich("Quando o vídeo estiver gravado, clique em *Já gravei*. Ele vai para a tela Publicar.")}</li>
         </ol>
       )}
       {ideas.length > 0 && <p className="muted small">{plural(ideas.length, "ideia guardada", "ideias guardadas")}</p>}
@@ -93,14 +95,14 @@ export function Ideas() {
               onClick={() => {
                 if (planning) {
                   void moveVideo(video.id, "roteiro");
-                  toast(`“${video.title}” foi para o roteiro.`);
+                  toast(t("“{title}” foi para o roteiro.", { title: video.title }));
                 } else {
                   void moveVideo(video.id, "pronto");
                   openVideo(video.id);
                 }
               }}
             >
-              {planning ? "Roteirizar" : "Já gravei"} <ArrowRight size={15} />
+              {planning ? t("Roteirizar") : t("Já gravei")} <ArrowRight size={15} />
             </Button>
           </li>
         ))}

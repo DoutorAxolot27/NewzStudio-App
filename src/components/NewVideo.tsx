@@ -9,11 +9,12 @@ import { compose, go, openVideo, useStore, type VideoDefaults } from "../lib/sto
 import { TITLE_MAX } from "../lib/text";
 import type { Format, Stage } from "../lib/types";
 import { Button, ChannelPicker, Empty, Field, Modal, ModalHeader, Segmented, useClose } from "./ui";
+import { labeled, t } from "../lib/i18n";
 
 export function NewVideo({ defaults }: { defaults: VideoDefaults }) {
   return (
-    <Modal label="Novo vídeo" onClose={() => compose(null)}>
-      <ModalHeader title="Novo vídeo" />
+    <Modal label={t("Novo vídeo")} onClose={() => compose(null)}>
+      <ModalHeader title={t("Novo vídeo")} />
       <NewVideoForm defaults={defaults} />
     </Modal>
   );
@@ -37,15 +38,15 @@ function NewVideoForm({ defaults }: { defaults: VideoDefaults }) {
 
   if (channels.length === 0) {
     return (
-      <Empty title="Crie um canal primeiro">
-        <p>Todo vídeo pertence a um canal.</p>
+      <Empty title={t("Crie um canal primeiro")}>
+        <p>{t("Todo vídeo pertence a um canal.")}</p>
         <Button
           onClick={() => {
             close();
             go("canais");
           }}
         >
-          Ir para Canais
+          {t("Ir para Canais")}
         </Button>
       </Empty>
     );
@@ -75,7 +76,7 @@ function NewVideoForm({ defaults }: { defaults: VideoDefaults }) {
 
   return (
     <form className="form" onSubmit={submit}>
-      <Field label="Título" hint={dressed !== title.trim() ? `Vai ficar “${dressed}”` : `${title.length} de ${TITLE_MAX}`}>
+      <Field label={t("Título")} hint={dressed !== title.trim() ? t("Vai ficar “{title}”", { title: dressed }) : t("{count} de {total}", { count: title.length, total: TITLE_MAX })}>
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
@@ -86,16 +87,16 @@ function NewVideoForm({ defaults }: { defaults: VideoDefaults }) {
       </Field>
       <ChannelPicker channels={channels} value={channelId} onChange={setChannelId} />
       {planning && <div className="form-row">
-        <Field label="Etapa">
+        <Field label={t("Etapa")}>
           <select value={stage} onChange={(e) => setStage(e.target.value as Stage)}>
             {STAGES.map((s) => (
-              <option key={s.id} value={s.id}>{s.label}</option>
+              <option key={s.id} value={s.id}>{t(s.label)}</option>
             ))}
           </select>
         </Field>
-        <Field label="Projeto">
+        <Field label={t("Projeto")}>
           <select value={projectId} onChange={(e) => setProjectId(Number(e.target.value))}>
-            <option value={0}>Sem projeto</option>
+            <option value={0}>{t("Sem projeto")}</option>
             {projects.map((p) => (
               <option key={p.id} value={p.id}>{p.title}</option>
             ))}
@@ -103,23 +104,23 @@ function NewVideoForm({ defaults }: { defaults: VideoDefaults }) {
         </Field>
       </div>}
       <div className="form-row">
-        <Field label="Dia planejado">
+        <Field label={t("Dia planejado")}>
           <input type="date" value={day} min="2005-01-01" max="2100-12-31" onChange={(e) => setDay(e.target.value)} />
         </Field>
-        <Field label="Horário">
+        <Field label={t("Horário")}>
           <input type="time" value={time} disabled={!day} onChange={(e) => setTime(e.target.value)} />
         </Field>
       </div>
       <Segmented
-        label="Tipo de vídeo"
+        label={t("Tipo de vídeo")}
         value={format}
-        options={planning ? FORMATS : FORMATS.filter((f) => f.id !== "live")}
+        options={labeled(planning ? FORMATS : FORMATS.filter((f) => f.id !== "live"))}
         onChange={setFormat}
       />
       <div className="form-actions">
-        <Button onClick={close}>Cancelar</Button>
+        <Button onClick={close}>{t("Cancelar")}</Button>
         <Button kind="primary" type="submit" disabled={!title.trim() || busy}>
-          Criar vídeo
+          {t("Criar vídeo")}
         </Button>
       </div>
     </form>
@@ -129,7 +130,7 @@ function NewVideoForm({ defaults }: { defaults: VideoDefaults }) {
 export function NewVideoButton() {
   return (
     <Button kind="primary" onClick={() => compose({})} title="Ctrl+N">
-      <Plus size={16} /> Novo vídeo
+      <Plus size={16} /> {t("Novo vídeo")}
     </Button>
   );
 }

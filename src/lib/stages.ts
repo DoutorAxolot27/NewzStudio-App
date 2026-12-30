@@ -1,6 +1,7 @@
+import type { Label } from "./i18n";
 import type { Format, Stage } from "./types";
 
-export const STAGES: { id: Stage; label: string }[] = [
+export const STAGES: { id: Stage; label: Label }[] = [
   { id: "ideia", label: "Ideia" },
   { id: "roteiro", label: "Roteiro" },
   { id: "gravacao", label: "Gravação" },
@@ -11,7 +12,7 @@ export const STAGES: { id: Stage; label: string }[] = [
   { id: "publicado", label: "Publicado" },
 ];
 
-export const FORMATS: { id: Format; label: string }[] = [
+export const FORMATS: { id: Format; label: Label }[] = [
   { id: "video", label: "Vídeo longo" },
   { id: "short", label: "Short" },
   { id: "live", label: "Live" },

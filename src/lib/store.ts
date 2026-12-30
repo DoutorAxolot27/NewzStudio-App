@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { api, messageOf } from "./api";
+import { speak } from "./i18n";
 import type { Format, Live, News, Preset, Snapshot, Stage, Video } from "./types";
 
 export type View =
@@ -77,11 +78,14 @@ export const useStore = create<State>()(() => ({
   connections: [],
   uploads: [],
   google: { ready: false, builtIn: false },
-  settings: { theme: "system", weekStart: "sunday", planning: false },
+  settings: { theme: "system", weekStart: "sunday", planning: false, language: "system" },
   version: "",
 }));
 
 export const go = (view: View) => useStore.setState({ view });
+// Antes de qualquer tela: elas se redesenham logo depois, já no idioma certo.
+useStore.subscribe((s) => speak(s.settings.language));
+
 export const openVideo = (id: number | null) => useStore.setState({ editing: id });
 export const compose = (defaults: VideoDefaults | null) =>
   useStore.setState({ composing: defaults });

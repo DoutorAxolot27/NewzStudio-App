@@ -8,6 +8,7 @@ mod error;
 mod fake;
 mod files;
 mod google;
+mod language;
 mod playlists;
 mod presets;
 mod projects;
@@ -213,6 +214,7 @@ pub fn run() {
             commands::template_delete,
             commands::preset_save,
             commands::settings_update,
+            commands::language_use,
             commands::copy_list,
             commands::copy_daily,
             commands::copy_restore,

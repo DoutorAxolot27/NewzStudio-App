@@ -6,6 +6,7 @@ import { isOpen, isThere } from "../lib/publish";
 import { go, toast, useStore } from "../lib/store";
 import type { FileKind } from "../lib/types";
 import { Badge, channelStyle } from "./ui";
+import { t } from "../lib/i18n";
 
 interface Drag {
   count: number;
@@ -17,22 +18,22 @@ type Target = { text: string; channelId?: number; videoId?: number } | { refuse:
 function target({ count, kind }: Drag): Target {
   const { editing, videos, uploads, channels, publishTo } = useStore.getState();
   const others = document.querySelectorAll("dialog[open]").length > (editing === null ? 0 : 1);
-  if (others) return { refuse: "Feche esta janela antes de soltar o arquivo." };
+  if (others) return { refuse: t("Feche esta janela antes de soltar o arquivo.") };
   if (editing !== null) {
     const video = videos.find((v) => v.id === editing);
     const locked = uploads.some((u) => u.videoId === editing && (isOpen(u) || isThere(u)));
-    if (!video || locked) return { refuse: "Este vídeo já foi para o envio." };
-    if (count > 1) return { refuse: "Solte um arquivo só." };
+    if (!video || locked) return { refuse: t("Este vídeo já foi para o envio.") };
+    if (count > 1) return { refuse: t("Solte um arquivo só.") };
     return {
-      text: kind === "thumb" ? "Solte para usar como thumbnail" : "Solte para usar neste vídeo",
+      text: kind === "thumb" ? t("Solte para usar como thumbnail") : t("Solte para usar neste vídeo"),
       channelId: video.channelId,
       videoId: editing,
     };
   }
-  if (kind === "thumb") return { refuse: "Abra um vídeo antes de soltar a thumbnail." };
+  if (kind === "thumb") return { refuse: t("Abra um vídeo antes de soltar a thumbnail.") };
   const channel = channels.find((c) => c.id === publishTo) ?? channels[0];
-  if (!channel) return { refuse: "Conecte um canal antes de soltar o vídeo." };
-  return { text: count > 1 ? `Solte para preparar ${count} vídeos` : "Solte para preparar o vídeo", channelId: channel.id };
+  if (!channel) return { refuse: t("Conecte um canal antes de soltar o vídeo.") };
+  return { text: count > 1 ? t("Solte para preparar {count} vídeos", { count }) : t("Solte para preparar o vídeo"), channelId: channel.id };
 }
 
 /** Recebe arquivos soltos em qualquer lugar da janela. Quem guarda os caminhos é o backend. */

@@ -16,5 +16,6 @@ export default defineConfig({
     // O aplicativo usa o fuso do computador; os testes, sempre o mesmo.
     env: { TZ: "America/Sao_Paulo" },
     include: ["src/**/*.test.{ts,tsx}"],
+    setupFiles: ["src/test.setup.ts"],
   },
 });

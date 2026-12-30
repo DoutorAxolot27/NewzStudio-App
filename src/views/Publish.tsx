@@ -8,6 +8,7 @@ import { useChannelMap, useNow, useTimeZone, useToday } from "../lib/hooks";
 import { formatDuration, isOpen, missing, presetOf, tellMissing, tellPreset, toPublish, visibilityLabel, when } from "../lib/publish";
 import { connect, editPreset, openVideo, useStore } from "../lib/store";
 import type { Video } from "../lib/types";
+import { t } from "../lib/i18n";
 
 type Kind = "todos" | "videos" | "shorts";
 
@@ -43,38 +44,38 @@ export function Publish() {
 
   return (
     <div className="narrow wide">
-      <PageHeader title="Publicar">
+      <PageHeader title={t("Publicar")}>
         <Button kind="ghost" onClick={() => setTrash(true)}>
-          <Trash2 size={15} /> Lixeira
+          <Trash2 size={15} /> {t("Lixeira")}
         </Button>
       </PageHeader>
       <Intake empty={listed.length === 0} />
       {listed.length > 0 && (
         <div className="kinds">
           <Segmented<Kind>
-            label="Mostrar"
+            label={t("Mostrar")}
             value={kind}
             onChange={setKind}
             options={[
-              { id: "todos", label: `Todos (${listed.length})` },
-              { id: "videos", label: `Vídeos longos (${listed.length - shorts})` },
-              { id: "shorts", label: `Shorts (${shorts})` },
+              { id: "todos", label: t("Todos ({count})", { count: listed.length }) },
+              { id: "videos", label: t("Vídeos longos ({count})", { count: listed.length - shorts }) },
+              { id: "shorts", label: t("Shorts ({count})", { count: shorts }) },
             ]}
           />
         </div>
       )}
       {listed.length > 0 && waiting.length + sent.length === 0 && (
-        <p className="muted none">{kind === "shorts" ? "Nenhum Short por aqui." : "Nenhum vídeo longo por aqui."}</p>
+        <p className="muted none">{kind === "shorts" ? t("Nenhum Short por aqui.") : t("Nenhum vídeo longo por aqui.")}</p>
       )}
       {open.length > 0 && (
         <section className="queue" aria-labelledby="enviando">
-          <h2 id="enviando">Enviando</h2>
+          <h2 id="enviando">{t("Enviando")}</h2>
           {cards(open)}
         </section>
       )}
       {waiting.length > 0 && (
         <section className="queue" aria-labelledby="para-publicar">
-          <h2 id="para-publicar">Para publicar</h2>
+          <h2 id="para-publicar">{t("Para publicar")}</h2>
           <ul className="waiting-list">
             {waiting.map((video) => (
               <Waiting key={video.id} video={video} />
@@ -84,7 +85,7 @@ export function Publish() {
       )}
       {past.length > 0 && (
         <section className="queue" aria-labelledby="enviados">
-          <h2 id="enviados">Enviados</h2>
+          <h2 id="enviados">{t("Enviados")}</h2>
           {cards(past)}
         </section>
       )}
@@ -102,12 +103,12 @@ function Intake({ empty }: { empty: boolean }) {
   const channel = channels.find((c) => c.id === publishTo) ?? channels[0];
   if (!channel) {
     return (
-      <section className="start" aria-label="Começar">
+      <section className="start" aria-label={t("Começar")}>
         <Tv size={30} strokeWidth={1.6} />
-        <h2>Primeiro, conecte seu canal do YouTube</h2>
-        <p className="muted">Você entra na página do Google e escolhe o canal. Só precisa fazer isso uma vez.</p>
+        <h2>{t("Primeiro, conecte seu canal do YouTube")}</h2>
+        <p className="muted">{t("Você entra na página do Google e escolhe o canal. Só precisa fazer isso uma vez.")}</p>
         <Button kind="primary" onClick={() => connect(null)}>
-          <Plus size={16} /> Conectar canal
+          <Plus size={16} /> {t("Conectar canal")}
         </Button>
       </section>
     );
@@ -115,44 +116,44 @@ function Intake({ empty }: { empty: boolean }) {
   const ready = tellPreset(presetOf(presets, channel.id, "video"));
   const link = connections.find((c) => c.channelId === channel.id);
   return (
-    <section className="intake" style={channelStyle(channel)} aria-label="Adicionar vídeo">
+    <section className="intake" style={channelStyle(channel)} aria-label={t("Adicionar vídeo")}>
       <div className="intake-channel">
-        <h2>Canal</h2>
+        <h2>{t("Canal")}</h2>
         <ChannelPicker
           channels={channels}
           value={channel.id}
           onChange={(id) => useStore.setState({ publishTo: id })}
         />
         <Button kind="ghost" onClick={() => connect(null)}>
-          <Plus size={15} /> Conectar outro canal
+          <Plus size={15} /> {t("Conectar outro canal")}
         </Button>
       </div>
       {link?.status !== "ok" && (
         <div className="notice ask">
           <p>
             {link
-              ? `A autorização de “${channel.name}” venceu. Conecte de novo para enviar.`
-              : `“${channel.name}” ainda não está conectado ao YouTube. Dá para preparar o vídeo e conectar depois.`}
+              ? t("A autorização de “{channel}” venceu. Conecte de novo para enviar.", { channel: channel.name })
+              : t("“{channel}” ainda não está conectado ao YouTube. Dá para preparar o vídeo e conectar depois.", { channel: channel.name })}
           </p>
-          <Button onClick={() => connect(channel.id)}>{link ? "Conectar de novo" : "Conectar"}</Button>
+          <Button onClick={() => connect(channel.id)}>{link ? t("Conectar de novo") : t("Conectar")}</Button>
         </div>
       )}
       <div className={`drop ${empty ? "tall" : ""}`}>
         <UploadIcon className="drop-icon" size={empty ? 30 : 24} strokeWidth={1.7} />
         <div>
-          <h2>Solte o vídeo aqui</h2>
-          <p className="muted">Pode ser mais de um. Nada vai para o YouTube antes de você conferir.</p>
+          <h2>{t("Solte o vídeo aqui")}</h2>
+          <p className="muted">{t("Pode ser mais de um. Nada vai para o YouTube antes de você conferir.")}</p>
         </div>
         <Button kind="primary" onClick={() => void createFromFiles(channel.id)}>
-          <FileVideo size={16} /> Escolher vídeo
+          <FileVideo size={16} /> {t("Escolher vídeo")}
         </Button>
       </div>
       <div className="intake-preset">
         <p className="muted">
-          {ready ? `Já vêm prontos: ${ready}.` : "Título, descrição e horários que se repetem podem vir prontos."}
+          {ready ? t("Já vêm prontos: {list}.", { list: ready }) : t("Título, descrição e horários que se repetem podem vir prontos.")}
         </p>
         <Button kind="ghost" onClick={() => editPreset({ channelId: channel.id, format: "video" })}>
-          <SlidersHorizontal size={15} /> Padrão do canal
+          <SlidersHorizontal size={15} /> {t("Padrão do canal")}
         </Button>
       </div>
     </section>
@@ -168,7 +169,7 @@ function Waiting({ video }: { video: Video }) {
   const left = missing(video, connection, now);
   const plan =
     video.visibility === "scheduled" && video.scheduledAt
-      ? `Agendado para ${when(video.scheduledAt, today, timeZone)}`
+      ? t("Agendado para {when}", { when: when(video.scheduledAt, today, timeZone) })
       : visibilityLabel(video.visibility);
   const seconds = video.file?.shape?.seconds;
   return (
@@ -180,14 +181,14 @@ function Waiting({ video }: { video: Video }) {
           <span className="muted small">{tellMissing(left) || plan}</span>
         </span>
         <span className="waiting-kind">
-          {video.format === "short" && <span className="tag">Short</span>}
+          {video.format === "short" && <span className="tag">{t("Short")}</span>}
           {seconds !== undefined && formatDuration(seconds)}
         </span>
         <span className={`waiting-state ${left.length ? "" : "ready"}`}>
-          {left.length ? "Preencher" : <><Check size={14} strokeWidth={2.6} /> Conferir e enviar</>}
+          {left.length ? t("Preencher") : <><Check size={14} strokeWidth={2.6} /> {t("Conferir e enviar")}</>}
         </span>
       </button>
-      <IconButton label={`Excluir ${video.title}`} onClick={() => void deleteVideo(video.id)}>
+      <IconButton label={t("Excluir {title}", { title: video.title })} onClick={() => void deleteVideo(video.id)}>
         <Trash2 size={16} />
       </IconButton>
     </li>

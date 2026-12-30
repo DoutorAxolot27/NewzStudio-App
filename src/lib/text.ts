@@ -1,4 +1,5 @@
 import type { TemplateInput } from "./types";
+import { t } from "./i18n";
 
 export const TITLE_MAX = 100;
 export const DESCRIPTION_MAX = 5000;
@@ -40,19 +41,15 @@ export function tagsLength(tags: string[]): number {
 
 export function tagsError(tags: string[]): string | null {
   if (tags.some((tag) => [...tag].length > TAG_MAX)) {
-    return `Cada tag aceita até ${TAG_MAX} caracteres.`;
+    return t("Cada tag aceita até {max} caracteres.", { max: TAG_MAX });
   }
   return tagsLength(tags) > TAGS_TOTAL_MAX
-    ? `As tags passaram do limite de ${TAGS_TOTAL_MAX} caracteres do YouTube.`
+    ? t("As tags passaram do limite de {max} caracteres do YouTube.", { max: TAGS_TOTAL_MAX })
     : null;
 }
 
 export function templateText(template: Pick<TemplateInput, "description" | "links" | "credits">) {
   return [template.description, template.links, template.credits].filter(Boolean).join("\n\n");
-}
-
-export function plural(count: number, one: string, many: string) {
-  return `${count} ${count === 1 ? one : many}`;
 }
 
 const INK = "#07110c";

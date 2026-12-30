@@ -13,6 +13,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0001_inicial.sql"),
     include_str!("../migrations/0002_publicar.sql"),
     include_str!("../migrations/0003_padroes_playlists_lixeira.sql"),
+    include_str!("../migrations/0004_idioma.sql"),
 ];
 
 pub const VERSION: usize = MIGRATIONS.len();
@@ -331,6 +332,25 @@ mod tests {
             .unwrap_err()
             .contains("mais nova"));
         assert_eq!(count(&connection, "channels"), 6);
+    }
+
+    #[test]
+    fn only_who_already_used_the_app_stays_in_portuguese() {
+        let language = |fill_in: &str| {
+            let mut db = staging(3).unwrap();
+            db.execute_batch(fill_in).unwrap();
+            upgrade(&mut db).unwrap();
+            crate::settings::get(&db).unwrap().language
+        };
+        assert_eq!(language(""), "system");
+        assert_eq!(
+            language("INSERT INTO settings (key, value) VALUES ('theme', 'dark')"),
+            "pt"
+        );
+        let mut used = staging(3).unwrap();
+        fill(&used);
+        upgrade(&mut used).unwrap();
+        assert_eq!(crate::settings::get(&used).unwrap().language, "pt");
     }
 
     #[test]

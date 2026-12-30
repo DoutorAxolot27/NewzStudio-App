@@ -5,11 +5,12 @@ import { useAutosave, type SaveStatus } from "../lib/hooks";
 import { formatClash, formatDuration, isOpen, isThere, presetFormat, uploadOf } from "../lib/publish";
 import { FORMATS, STAGES } from "../lib/stages";
 import { editPreset, openVideo, useStore } from "../lib/store";
-import { TITLE_MAX, countWords, parseTags, plural, speakingTime, tagsError } from "../lib/text";
+import { TITLE_MAX, countWords, parseTags, speakingTime, tagsError } from "../lib/text";
 import type { Video, VideoPatch } from "../lib/types";
 import { PublishForm } from "./PublishForm";
 import { TaskList } from "./TaskList";
 import { Badge, Button, Field, IconButton, Modal, Segmented, channelStyle, useClose } from "./ui";
+import { labeled, plural, t } from "../lib/i18n";
 
 type Tab = "publicar" | "texto" | "tarefas";
 
@@ -23,7 +24,7 @@ export function VideoEditor({ id }: { id: number }) {
 
   if (!video) return null;
   return (
-    <Modal label={`Vídeo ${video.title}`} variant="drawer" lightDismiss onClose={() => openVideo(null)}>
+    <Modal label={t("Vídeo {title}", { title: video.title })} variant="drawer" lightDismiss onClose={() => openVideo(null)}>
       <Editor video={video} />
     </Modal>
   );
@@ -91,7 +92,7 @@ function Editor({ video }: { video: Video }) {
   const words = countWords(text.script);
   const clash = locked ? null : formatClash(video.format, video.file);
   const seconds = video.file?.shape?.seconds;
-  const tasks = openTasks ? `Tarefas (${openTasks})` : "Tarefas";
+  const tasks = openTasks ? t("Tarefas ({count})", { count: openTasks }) : t("Tarefas");
 
   return (
     <div className="editor" style={channelStyle(channel)}>
@@ -99,7 +100,7 @@ function Editor({ video }: { video: Video }) {
         <Badge channel={channel} size="lg" />
         <select
           className="quiet"
-          aria-label="Canal"
+          aria-label={t("Canal")}
           value={video.channelId}
           disabled={locked}
           onChange={(e) => void switchVideo(video.id, { channelId: Number(e.target.value) })}
@@ -111,20 +112,20 @@ function Editor({ video }: { video: Video }) {
         <SaveNote status={autosave.status} />
         <Button
           className="danger-text"
-          title="Vai para a lixeira. O arquivo e o que está no YouTube não mudam."
+          title={t("Vai para a lixeira. O arquivo e o que está no YouTube não mudam.")}
           onClick={() => void deleteVideo(video.id)}
         >
-          <Trash2 size={15} /> Excluir
+          <Trash2 size={15} /> {t("Excluir")}
         </Button>
-        <IconButton label="Fechar" onClick={close}>
+        <IconButton label={t("Fechar")} onClick={close}>
           <X size={18} />
         </IconButton>
       </header>
 
       <div className="editor-title">
         <Field
-          label="Título"
-          hint={locked ? "Depois do envio, mude pelo YouTube Studio." : `${text.title.length} de ${TITLE_MAX}`}
+          label={t("Título")}
+          hint={locked ? t("Depois do envio, mude pelo YouTube Studio.") : t("{count} de {total}", { count: text.title.length, total: TITLE_MAX })}
         >
           <textarea
             rows={1}
@@ -142,17 +143,17 @@ function Editor({ video }: { video: Video }) {
         </Field>
         <div className="editor-kind">
           <Segmented
-            label="Tipo de vídeo"
+            label={t("Tipo de vídeo")}
             value={video.format}
             disabled={locked}
             // Lives só interessam a quem planeja: o envio é sempre de um arquivo.
-            options={planning || video.format === "live" ? FORMATS : FORMATS.filter((f) => f.id !== "live")}
+            options={labeled(planning || video.format === "live" ? FORMATS : FORMATS.filter((f) => f.id !== "live"))}
             onChange={(format) => void switchVideo(video.id, { format })}
           />
           {seconds !== undefined && <span className="muted">{formatDuration(seconds)}</span>}
           {!locked && (
             <Button onClick={() => editPreset({ channelId: video.channelId, format: presetFormat(video.format) })}>
-              <SlidersHorizontal size={15} /> Padrão do canal
+              <SlidersHorizontal size={15} /> {t("Padrão do canal")}
             </Button>
           )}
         </div>
@@ -161,7 +162,7 @@ function Editor({ video }: { video: Video }) {
 
       {planning && (
         <>
-          <ol className="stepper" aria-label="Etapa">
+          <ol className="stepper" aria-label={t("Etapa")}>
             {STAGES.map((stage, index) => {
               const current = STAGES.findIndex((s) => s.id === video.stage);
               return (
@@ -173,7 +174,7 @@ function Editor({ video }: { video: Video }) {
                       if (index !== current) void moveVideo(video.id, stage.id);
                     }}
                   >
-                    {stage.label}
+                    {t(stage.label)}
                   </button>
                 </li>
               );
@@ -181,12 +182,12 @@ function Editor({ video }: { video: Video }) {
           </ol>
 
           <div className="editor-facts">
-            <Field label="Projeto">
+            <Field label={t("Projeto")}>
               <select
                 value={video.projectId ?? 0}
                 onChange={(e) => void updateVideo(video.id, { projectId: Number(e.target.value) || null })}
               >
-                <option value={0}>Sem projeto</option>
+                <option value={0}>{t("Sem projeto")}</option>
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>{p.title}</option>
                 ))}
@@ -198,12 +199,12 @@ function Editor({ video }: { video: Video }) {
 
       <div className="tabs">
         <Segmented<Tab>
-          label="Seção"
+          label={t("Seção")}
           value={tab}
           onChange={setTab}
           options={[
-            { id: "publicar", label: "Publicar" },
-            { id: "texto", label: planning ? "Roteiro" : "Anotações" },
+            { id: "publicar", label: t("Publicar") },
+            { id: "texto", label: planning ? t("Roteiro") : t("Anotações") },
             { id: "tarefas", label: tasks },
           ]}
         />
@@ -224,20 +225,20 @@ function Editor({ video }: { video: Video }) {
 
       {tab === "texto" && (
         <div className="editor-pane">
-          <Field label={planning ? "Ideia" : "Anotações"} hint={planning ? undefined : "Só para você: não vai para o YouTube."}>
+          <Field label={planning ? t("Ideia") : t("Anotações")} hint={planning ? undefined : t("Só para você: não vai para o YouTube.")}>
             <textarea
               className="grow"
               rows={planning ? 2 : 8}
               maxLength={10_000}
               value={text.idea}
-              placeholder={planning ? "O que faz alguém clicar e ficar até o fim?" : undefined}
+              placeholder={planning ? t("O que faz alguém clicar e ficar até o fim?") : undefined}
               onChange={(e) => edit("idea", e.target.value)}
             />
           </Field>
           {(planning || video.script) && (
             <Field
-              label="Roteiro"
-              hint={words > 0 && `${plural(words, "palavra", "palavras")}, cerca de ${speakingTime(words)} de fala`}
+              label={t("Roteiro")}
+              hint={words > 0 && t("{words}, cerca de {time} de fala", { words: plural(words, "palavra", "palavras"), time: speakingTime(words) })}
             >
               <textarea
                 className="grow script"
@@ -261,7 +262,7 @@ function Editor({ video }: { video: Video }) {
 }
 
 function SaveNote({ status }: { status: SaveStatus }) {
-  const label = { idle: "", pending: "Salvando…", saved: "Salvo", error: "Não salvo" }[status];
+  const label = { idle: "", pending: t("Salvando…"), saved: t("Salvo"), error: t("Não salvo") }[status];
   return (
     <span className={`save-note ${status}`} role="status">
       {label}

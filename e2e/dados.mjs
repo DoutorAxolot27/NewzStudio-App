@@ -224,7 +224,7 @@ await step("exporta para um arquivo e respeita o cancelar", async () => {
   fileDialog(app.child.pid, "Exportar dados", exported);
   await toast("Exportado em “exportação do João.json”.");
   const file = JSON.parse(readFileSync(exported, "utf8"));
-  assert.deepEqual([file.app, file.schema], ["NewzStudio", 3]);
+  assert.deepEqual([file.app, file.schema], ["NewzStudio", 4]);
   assert.deepEqual(file.tables, full);
 });
 

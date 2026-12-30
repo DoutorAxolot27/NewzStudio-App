@@ -28,6 +28,8 @@ import { EndScreen } from "./EndScreen";
 import { UploadCard } from "./UploadCard";
 import { CategoryField, LanguageField, PlaylistField } from "./fields";
 import { Badge, Button, Field, IconButton, Modal, ModalHeader, Segmented, useClose } from "./ui";
+import { labeled, locale, t } from "../lib/i18n";
+import { rich } from "./rich";
 
 export type Autosave = ReturnType<typeof useAutosave<VideoPatch>>;
 
@@ -66,8 +68,11 @@ export function PublishForm({ video, channel, upload, autosave, description, tag
       <fieldset disabled={locked} className="publish-fields">
         <Files video={video} locked={locked} />
         <Field
-          label="Descrição"
-          hint={`${description.length.toLocaleString("pt-BR")} de ${DESCRIPTION_MAX.toLocaleString("pt-BR")}`}
+          label={t("Descrição")}
+          hint={t("{count} de {total}", {
+            count: description.length.toLocaleString(locale()),
+            total: DESCRIPTION_MAX.toLocaleString(locale()),
+          })}
         >
           <textarea
             className="grow"
@@ -85,7 +90,7 @@ export function PublishForm({ video, channel, upload, autosave, description, tag
               const merged = parseTags([...parsed, ...template.tags].join(","));
               const problem =
                 text.length > DESCRIPTION_MAX
-                  ? "Com este modelo, a descrição passa do limite do YouTube."
+                  ? t("Com este modelo, a descrição passa do limite do YouTube.")
                   : tagsError(merged);
               if (problem) return toast(problem, "error");
               onDescription(text);
@@ -94,35 +99,35 @@ export function PublishForm({ video, channel, upload, autosave, description, tag
           />
         )}
         <div className="field">
-          <span className="field-label">Este vídeo é feito para crianças?</span>
+          <span className="field-label">{t("Este vídeo é feito para crianças?")}</span>
           <Segmented<"" | "nao" | "sim">
-            label="Este vídeo é feito para crianças?"
+            label={t("Este vídeo é feito para crianças?")}
             value={video.madeForKids === null ? "" : video.madeForKids ? "sim" : "nao"}
             onChange={(value) => save({ madeForKids: value === "sim" })}
             options={[
-              { id: "nao", label: "Não" },
-              { id: "sim", label: "Sim" },
+              { id: "nao", label: t("Não") },
+              { id: "sim", label: t("Sim") },
             ]}
           />
           <span className="field-hint">
-            A lei exige a resposta. Se for sim, o YouTube desliga comentários e notificações.
+            {t("A lei exige a resposta. Se for sim, o YouTube desliga comentários e notificações.")}
           </span>
         </div>
         <label className="check">
           <input type="checkbox" checked={video.synthetic} onChange={(e) => save({ synthetic: e.target.checked })} />
           <span>
-            Tem cena que parece real, mas foi criada ou alterada, por exemplo com IA
+            {t("Tem cena que parece real, mas foi criada ou alterada, por exemplo com IA")}
           </span>
         </label>
         <div className="field">
-          <span className="field-label">Quem pode ver</span>
+          <span className="field-label">{t("Quem pode ver")}</span>
           <Segmented
-            label="Quem pode ver"
+            label={t("Quem pode ver")}
             value={video.visibility}
             onChange={(visibility) => save({ visibility })}
-            options={VISIBILITIES}
+            options={labeled(VISIBILITIES)}
           />
-          <span className="field-hint">{chosen.hint}</span>
+          <span className="field-hint">{t(chosen.hint)}</span>
         </div>
       </fieldset>
       <Schedule
@@ -136,13 +141,13 @@ export function PublishForm({ video, channel, upload, autosave, description, tag
       </fieldset>
       {!locked && (
         <p className="field-hint">
-          Tela final e cards só existem no YouTube Studio. Depois do envio, aparece aqui um atalho para colocar.
+          {t("Tela final e cards só existem no YouTube Studio. Depois do envio, aparece aqui um atalho para colocar.")}
         </p>
       )}
       <details className="more-options">
-        <summary>Mais opções</summary>
+        <summary>{t("Mais opções")}</summary>
         <fieldset disabled={locked} className="publish-fields">
-          <Field label="Tags" error={tagsError(parsed)} hint={`Separe por vírgula. ${tagsLength(parsed)} de 500`}>
+          <Field label={t("Tags")} error={tagsError(parsed)} hint={t("Separe por vírgula. {count} de 500", { count: tagsLength(parsed) })}>
             <textarea className="grow" rows={2} value={tags} onChange={(e) => onTags(e.target.value)} />
           </Field>
           <div className="form-row">
@@ -156,15 +161,15 @@ export function PublishForm({ video, channel, upload, autosave, description, tag
           {left.length > 0 ? (
             <p>{tellMissing(left)}.</p>
           ) : (
-            <p className="ready">Tudo pronto para enviar.</p>
+            <p className="ready">{t("Tudo pronto para enviar.")}</p>
           )}
           {connection?.status !== "ok" && (
             <Button onClick={() => connect(video.channelId)}>
-              {connection ? "Conectar de novo" : "Conectar canal"}
+              {connection ? t("Conectar de novo") : t("Conectar canal")}
             </Button>
           )}
           <Button kind="primary" disabled={left.length > 0} onClick={() => void confirm()}>
-            <Send size={15} /> Enviar
+            <Send size={15} /> {t("Enviar")}
           </Button>
         </footer>
       )}
@@ -176,8 +181,8 @@ export function PublishForm({ video, channel, upload, autosave, description, tag
 /** A última conferência: para onde vai, quem vai ver e qual arquivo. */
 function SendDialog({ id, channel, onClose }: { id: number; channel: Channel | undefined; onClose: () => void }) {
   return (
-    <Modal label="Enviar ao YouTube" onClose={onClose}>
-      <ModalHeader title="Enviar ao YouTube?" />
+    <Modal label={t("Enviar ao YouTube")} onClose={onClose}>
+      <ModalHeader title={t("Enviar ao YouTube?")} />
       <SendBody id={id} channel={channel} />
     </Modal>
   );
@@ -208,47 +213,49 @@ function SendBody({ id, channel }: { id: number; channel: Channel | undefined })
   return (
     <div className="form send">
       <dl>
-        <dt>Canal</dt>
+        <dt>{t("Canal")}</dt>
         <dd className="send-channel">
           <Badge channel={channel} size="sm" />
           <strong>{connection.title}</strong>
         </dd>
-        <dt>Título</dt>
+        <dt>{t("Título")}</dt>
         <dd>{title}</dd>
-        <dt>Arquivo</dt>
+        <dt>{t("Arquivo")}</dt>
         <dd>{file.name}, {formatSize(file.size)}</dd>
-        <dt>Quem vê</dt>
+        <dt>{t("Quem vê")}</dt>
         <dd>
-          <strong>{visible.label}</strong>
+          <strong>{t(visible.label)}</strong>
           <span className="muted">
             {visibility === "scheduled" && scheduledAt
-              ? `Vira público ${when(scheduledAt, today, timeZone)}, sozinho.`
-              : visible.hint}
+              ? t("Vira público {when}, sozinho.", { when: when(scheduledAt, today, timeZone) })
+              : t(visible.hint)}
           </span>
         </dd>
         {/* Pode ter vindo do padrão do canal: quem envia precisa ver a resposta. */}
-        <dt>Crianças</dt>
-        <dd>{madeForKids ? "Feito para crianças" : "Não é feito para crianças"}</dd>
+        <dt>{t("Crianças")}</dt>
+        <dd>{madeForKids ? t("Feito para crianças") : t("Não é feito para crianças")}</dd>
         {playlists.length > 0 && (
           <>
-            <dt>Playlists</dt>
-            <dd>{lists.join(", ") || "Nenhuma das marcadas está mais no canal"}</dd>
+            <dt>{t("Playlists")}</dt>
+            <dd>{lists.join(", ") || t("Nenhuma das marcadas está mais no canal")}</dd>
           </>
         )}
       </dl>
       {visibility === "public" && (
-        <p className="notice">Qualquer pessoa vai poder ver este vídeo, e quem é inscrito pode ser avisado.</p>
+        <p className="notice">{t("Qualquer pessoa vai poder ver este vídeo, e quem é inscrito pode ser avisado.")}</p>
       )}
       <p className="muted small">
-        Ao enviar, você confirma que o vídeo segue os{" "}
-        <button type="button" className="link" onClick={() => void openSite("terms")}>Termos de Serviço do YouTube</button>,
-        incluindo as Diretrizes da Comunidade, e respeita os direitos autorais e a privacidade de outras pessoas.
+        {rich(
+          "Ao enviar, você confirma que o vídeo segue os [Termos de Serviço do YouTube], incluindo as Diretrizes da Comunidade, e respeita os direitos autorais e a privacidade de outras pessoas.",
+          null,
+          [() => void openSite("terms")],
+        )}
       </p>
       <div className="form-actions">
-        <Button onClick={close}>Voltar</Button>
+        <Button onClick={close}>{t("Voltar")}</Button>
         <Button kind="primary" disabled={busy} onClick={() => void send()}>
           <Send size={15} />{" "}
-          {visibility === "public" ? "Enviar e publicar" : visibility === "scheduled" ? "Enviar e agendar" : `Enviar como ${visibilityLabel(visibility).toLowerCase()}`}
+          {visibility === "public" ? t("Enviar e publicar") : visibility === "scheduled" ? t("Enviar e agendar") : t("Enviar como {visibility}", { visibility: visibilityLabel(visibility).toLowerCase() })}
         </Button>
       </div>
     </div>
@@ -284,8 +291,8 @@ function Files({ video, locked }: { video: Video; locked: boolean }) {
     return (
       <button type="button" className="pick-file" onClick={() => void attachFile(video.id, "video")}>
         <FileVideo size={22} />
-        <strong>Escolher o arquivo do vídeo</strong>
-        <span>ou solte ele em qualquer lugar da janela</span>
+        <strong>{t("Escolher o arquivo do vídeo")}</strong>
+        <span>{t("ou solte ele em qualquer lugar da janela")}</span>
       </button>
     );
   }
@@ -305,27 +312,27 @@ function Files({ video, locked }: { video: Video; locked: boolean }) {
               onError={() => setBroken(source)}
             />
           ) : (
-            <p>{source ? "Sem prévia para este formato. O envio funciona normalmente." : ""}</p>
+            <p>{source ? t("Sem prévia para este formato. O envio funciona normalmente.") : ""}</p>
           )}
         </div>
         <p className="file-name" title={video.file.name}>{video.file.name}</p>
         <p className="muted small">
-          {[shape?.short && "Short", shape && formatDuration(shape.seconds), formatSize(video.file.size)].filter(Boolean).join(", ")}
+          {[shape?.short && t("Short"), shape && formatDuration(shape.seconds), formatSize(video.file.size)].filter(Boolean).join(", ")}
         </p>
         {shape && shape.seconds > 15 * 60 && (
-          <p className="muted small">Com mais de 15 minutos, o canal precisa ter o telefone confirmado no YouTube.</p>
+          <p className="muted small">{t("Com mais de 15 minutos, o canal precisa ter o telefone confirmado no YouTube.")}</p>
         )}
-        {!locked && <Button kind="ghost" onClick={() => void attachFile(video.id, "video")}>Trocar vídeo</Button>}
+        {!locked && <Button kind="ghost" onClick={() => void attachFile(video.id, "video")}>{t("Trocar vídeo")}</Button>}
       </div>
       <div className="file thumb">
         {video.thumb ? (
           <>
-            <div className="screen">{thumb && <img src={thumb} alt="Thumbnail escolhida" />}</div>
+            <div className="screen">{thumb && <img src={thumb} alt={t("Thumbnail escolhida")} />}</div>
             <p className="file-name" title={video.thumb.name}>{video.thumb.name}</p>
             {!locked && (
               <p className="file-actions">
-                <Button kind="ghost" onClick={() => void attachFile(video.id, "thumb")}>Trocar</Button>
-                <IconButton label="Tirar thumbnail" onClick={() => void detachFile(video.id, "thumb")}>
+                <Button kind="ghost" onClick={() => void attachFile(video.id, "thumb")}>{t("Trocar")}</Button>
+                <IconButton label={t("Tirar thumbnail")} onClick={() => void detachFile(video.id, "thumb")}>
                   <X size={15} />
                 </IconButton>
               </p>
@@ -334,8 +341,8 @@ function Files({ video, locked }: { video: Video; locked: boolean }) {
         ) : (
           <button type="button" className="pick-file" onClick={() => void attachFile(video.id, "thumb")}>
             <ImagePlus size={20} />
-            <strong>Thumbnail</strong>
-            <span>{locked ? "Nenhuma foi escolhida" : "JPG ou PNG, opcional"}</span>
+            <strong>{t("Thumbnail")}</strong>
+            <span>{locked ? t("Nenhuma foi escolhida") : t("JPG ou PNG, opcional")}</span>
           </button>
         )}
       </div>
@@ -389,15 +396,15 @@ function Schedule({ video, autosave, locked, disabled }: {
   return (
     <fieldset className="schedule" disabled={disabled}>
       {!locked && (
-        <div className="field" role="group" aria-label="Agendar para">
+        <div className="field" role="group" aria-label={t("Agendar para")}>
           <div className="field-top">
-            <span className="field-label">Agendar para</span>
+            <span className="field-label">{t("Agendar para")}</span>
             <button
               type="button"
               className="link small"
               onClick={() => editPreset({ channelId: video.channelId, format: presetFormat(video.format) })}
             >
-              {times.length ? "Mudar horários" : "Escolher meus horários"}
+              {times.length ? t("Mudar horários") : t("Escolher meus horários")}
             </button>
           </div>
           <div className="slots">
@@ -416,7 +423,7 @@ function Schedule({ video, autosave, locked, disabled }: {
         </div>
       )}
       <div className="schedule-fields">
-        <Field label="Dia" error={late ? "Essa data já passou." : null}>
+        <Field label={t("Dia")} error={late ? t("Essa data já passou.") : null}>
           <input
             type="date"
             value={day}
@@ -426,7 +433,7 @@ function Schedule({ video, autosave, locked, disabled }: {
             onBlur={settle}
           />
         </Field>
-        <Field label="Horário">
+        <Field label={t("Horário")}>
           <input
             type="time"
             value={time}
@@ -436,7 +443,7 @@ function Schedule({ video, autosave, locked, disabled }: {
           />
         </Field>
         <IconButton
-          label="Tirar a data"
+          label={t("Tirar a data")}
           disabled={!video.scheduledAt}
           onClick={() => {
             autosave.change({ scheduledAt: null });
@@ -448,8 +455,8 @@ function Schedule({ video, autosave, locked, disabled }: {
       </div>
       <p className="field-hint">
         {real
-          ? "O YouTube publica nesse horário, mesmo com o computador desligado."
-          : "Aparece só no seu calendário. Para o YouTube publicar sozinho, escolha Agendado."}
+          ? t("O YouTube publica nesse horário, mesmo com o computador desligado.")
+          : t("Aparece só no seu calendário. Para o YouTube publicar sozinho, escolha Agendado.")}
       </p>
     </fieldset>
   );
@@ -464,7 +471,7 @@ function TemplatePicker({ channelId, onApply }: {
   if (templates.length === 0) return null;
   return (
     <div className="template-picker">
-      <span className="muted small">Usar modelo:</span>
+      <span className="muted small">{t("Usar modelo:")}</span>
       {templates.map((template) => (
         <Button key={template.id} onClick={() => onApply(template)}>
           {template.name}

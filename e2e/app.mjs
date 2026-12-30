@@ -64,25 +64,25 @@ async function hasPage(address) {
   }
 }
 
-/** `google` é a porta de um Google falso. Sem ele, o aplicativo falaria com o de verdade ao conectar. */
-export function start(dir, port, google = 9) {
+/** `google` é a porta de um Google falso. Sem ele, o aplicativo falaria com o de verdade ao conectar. `lang` faz de conta que o computador está em outro idioma. */
+export function start(dir, port, google = 9, lang = "pt-BR") {
   return spawn(EXE, [], {
     env: {
       ...process.env,
       NEWZSTUDIO_DATA_DIR: dir,
       NEWZSTUDIO_GOOGLE_PORT: String(google),
       WEBVIEW2_USER_DATA_FOLDER: join(dir, "webview"),
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: port ? `--remote-debugging-port=${port}` : "",
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--lang=${lang}${port ? ` --remote-debugging-port=${port}` : ""}`,
     },
     stdio: "ignore",
   });
 }
 
-export async function launch(dir, google) {
+export async function launch(dir, google, lang) {
   const port = await freePort();
   const address = `http://127.0.0.1:${port}`;
   const began = performance.now();
-  const child = start(dir, port, google);
+  const child = start(dir, port, google, lang);
   const exited = new Promise((done) => child.once("exit", done));
   let page;
   while (!page) {

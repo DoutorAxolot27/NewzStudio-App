@@ -1,5 +1,5 @@
 # NewzStudio — especificação para Claude Code / Codex
-Versão 0.2.4 • Revisada • 29/12/2026
+Versão 0.2.5 • Revisada • 29/12/2026
 
 ## Objetivo
 Aplicativo desktop, local-first e simples, para qualquer pessoa **enviar vídeos** aos próprios canais e organizar o que vem depois. O centro é: escolher o arquivo, conferir e enviar. Ideias, calendário e visão geral ajudam; roteiro, etapas de produção e projetos existem, mas só aparecem para quem já usava antes da 0.2.3. Começa no Windows e no YouTube; outras plataformas, Mac e Linux vêm depois.
@@ -23,7 +23,7 @@ Aceitar várias contas Google e vários canais por conta, sem limite artificial 
 A partir da 0.3, um vídeo pode ir a mais de uma plataforma. Cada destino tem conexão, limites, envio e resultado próprios, e a falha de um não afeta os outros. Usar só APIs oficiais; onde não houver, oferecer copiar o texto e abrir o site, sem pedir senha, copiar cookies nem automatizar o navegador. O que cada plataforma permite está no [PLANO](PLANO.md), com as fontes.
 
 ## Interface
-Sidebar: Canais, Publicar, Calendário, Visão geral, Ideias, Configurações. Com o planejamento ligado, também Produção (kanban) e Projetos; desde a 0.2.3, a opção só aparece para quem já usava, e apenas para desligar. Configurações não mostra credencial, fuso nem outros detalhes técnicos. Visão geral mostra os próximos vídeos e as tarefas, e a grade de quatro semanas só com mais de um canal. Tema claro/escuro, português BR, identidade verde neutra no tema claro e cinza neutro, sem verde, no escuro, com cores configuráveis por canal. Kanban de vídeos: ideia → roteiro → gravação → edição → revisão → pronto → enviado → publicado. Sem o planejamento, tudo entre a ideia e o envio aparece como "A publicar". "Enviado" e "publicado" passam sozinhos depois do envio e também podem ser marcados à mão. Calendário mensal/semanal com horário, sempre no fuso do computador.
+Sidebar: Canais, Publicar, Calendário, Visão geral, Ideias, Configurações. Com o planejamento ligado, também Produção (kanban) e Projetos; desde a 0.2.3, a opção só aparece para quem já usava, e apenas para desligar. Configurações não mostra credencial, fuso nem outros detalhes técnicos. Visão geral mostra os próximos vídeos e as tarefas, e a grade de quatro semanas só com mais de um canal. Tema claro/escuro, português do Brasil e inglês (o do computador, até a pessoa escolher em Configurações), identidade verde neutra no tema claro e cinza neutro, sem verde, no escuro, com cores configuráveis por canal. Kanban de vídeos: ideia → roteiro → gravação → edição → revisão → pronto → enviado → publicado. Sem o planejamento, tudo entre a ideia e o envio aparece como "A publicar". "Enviado" e "publicado" passam sozinhos depois do envio e também podem ser marcados à mão. Calendário mensal/semanal com horário, sempre no fuso do computador.
 
 Tela Publicar: canal com nome confirmado no YouTube, arquivo local escolhido ou solto na janela, preview do vídeo e da thumbnail, título (até 100 caracteres), descrição (até 5.000), tags (até 500 no total), categoria, idioma, público infantil (decisão explícita do usuário), declaração de conteúdo alterado/sintético quando aplicável, privacidade, horário. Shorts é uma intenção editorial; classificação final depende do YouTube. O arquivo é medido na tela, para separar Shorts de vídeos longos e avisar quando não combina com o tipo escolhido. Exibir resumo e exigir confirmação explícita antes de enviar. Privado por padrão. Título e descrição não aceitam `<` nem `>`. Não inferir público infantil pelo estilo de animação. Templates por canal com links, créditos e descrição editáveis.
 
@@ -108,6 +108,7 @@ Testes unitários de validação, estados e horários; integração SQLite e pro
 - https://support.google.com/adsense/answer/9724
 
 ## Histórico
+- 0.2.5 (29/12/2026): aplicativo em português e em inglês, a pedido de quem usa.
 - 0.2.4 (29/12/2026): conectar pede todas as permissões de uma vez e explica os passos na página do Google.
 - 0.2.3 (29/12/2026): telas reorganizadas a pedido de quem usa; fuso sempre o do computador; credencial e planejamento fora de Configurações; lixeira diz o que continua no YouTube.
 - 0.2.1 (23/12/2026): padrão do canal, abas de Shorts, horários prontos, lixeira e playlists, adiantadas da 0.5 com permissão opcional. Tela final e cards conferidos na documentação oficial: sem API.
